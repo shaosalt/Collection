@@ -1,0 +1,1515 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.Salt 收藏櫃</title>
+<script>
+// 主題：使用者選過就用選的（存在這台裝置），沒選過才跟系統。放在 head 讓第一個畫面就是對的顏色
+try{ const t = localStorage.getItem("theme"); if(t === "light" || t === "dark") document.documentElement.dataset.theme = t; }catch(e){}
+// 鎖右鍵與拖曳圖片（只擋一般操作，開發者工具仍看得到）
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("dragstart", e => { if(e.target.closest && e.target.closest("img,canvas,svg,a")) e.preventDefault(); });
+</script>
+<style>img,canvas,svg image{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- 中文用系統字型（蘋方／正黑體），不再下載 Noto Sans TC；英數字型非阻塞載入 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<style>
+:root{
+  --bg:#f3f2ee; --ink:#1c2220; --muted:#8b928f; --faint:#b9bfbc; --line:rgba(28,34,32,.08);
+  --glass:rgba(255,255,255,.58); --glass-line:rgba(255,255,255,.85); --glass-shadow:0 10px 40px -12px rgba(30,60,55,.18);
+  --teal:#1f9e8a; --teal-2:#5cc2ae; --teal-3:#a6dccf; --amber:#e3a63c;
+  --glow-a:rgba(118,205,182,.38); --glow-b:rgba(255,198,150,.34); --glow-c:rgba(150,200,230,.22);
+  --mono:"IBM Plex Mono",ui-monospace,monospace; --num:"Inter",system-ui,sans-serif;
+  --cjk:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1211; --ink:#e8eeec; --muted:#7f8a87; --faint:#4a5452; --line:rgba(255,255,255,.07);
+    --glass:rgba(28,34,33,.55); --glass-line:rgba(255,255,255,.08); --glass-shadow:0 10px 40px -12px rgba(0,0,0,.6);
+    --glow-a:rgba(60,160,140,.22); --glow-b:rgba(200,130,80,.14); --glow-c:rgba(80,130,180,.14);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1211; --ink:#e8eeec; --muted:#7f8a87; --faint:#4a5452; --line:rgba(255,255,255,.07);
+  --glass:rgba(28,34,33,.55); --glass-line:rgba(255,255,255,.08); --glass-shadow:0 10px 40px -12px rgba(0,0,0,.6);
+  --glow-a:rgba(60,160,140,.22); --glow-b:rgba(200,130,80,.14); --glow-c:rgba(80,130,180,.14);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--cjk);font-weight:400;line-height:1.6;min-height:100vh;overflow-x:hidden}
+body::before{
+  content:"";position:fixed;inset:-10%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(40% 35% at 8% 8%,var(--glow-a),transparent 70%),
+    radial-gradient(38% 32% at 96% 4%,var(--glow-b),transparent 70%),
+    radial-gradient(50% 40% at 60% 105%,var(--glow-c),transparent 70%);
+}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 80px}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.glass{
+  background:var(--glass);border:1px solid var(--glass-line);border-radius:16px;
+  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:var(--glass-shadow);
+}
+
+/* ---------- top bar ---------- */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:8px}
+.title{font-family:var(--mono);font-size:22px;font-weight:500;letter-spacing:.32em;text-transform:uppercase}
+.title-sub{margin-top:4px}
+.title .who{text-transform:none;letter-spacing:.12em;color:var(--teal);margin-right:.5em}
+.top-r{display:flex;align-items:flex-end;gap:26px}
+.theme-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--glass);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;align-self:center;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.theme-btn:hover{color:var(--teal)}
+.theme-btn svg{width:16px;height:16px}
+.stats{display:flex;gap:30px}
+.stat b{display:block;font-family:var(--num);font-weight:200;font-size:34px;line-height:1;letter-spacing:-.02em}
+.stat span{display:block;margin-top:6px}
+.crumbs{margin:18px 0 0}
+.crumbs a:hover{color:var(--teal)}
+.series-nav{display:flex;gap:6px;margin:12px 0 0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.series-nav::-webkit-scrollbar{display:none}
+.series-nav a{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--line);color:var(--ink);padding:4px 12px;border-radius:999px;text-decoration:none;white-space:nowrap}
+.series-nav a i{width:7px;height:7px;border-radius:50%}
+.series-nav a:hover{border-color:var(--teal)}
+.series-nav a[aria-current="page"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;height:640px;margin-top:6px}
+.stage{position:absolute;inset:0;touch-action:pan-y}
+.stage canvas{display:block;width:100%!important;height:100%!important;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.panel-l{position:absolute;left:0;top:40px;width:250px;max-height:calc(100% - 24px);display:flex;flex-direction:column;gap:14px;z-index:2}
+.panel-l>.card{flex:none}
+.hero .prog{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.gs-card{display:block;flex:none;margin-top:12px;transition:transform .2s}.gs-card:hover{transform:translateY(-2px)}
+.gs-num{display:flex;align-items:baseline;gap:6px}.gs-num i{width:8px;height:8px;border-radius:50%;align-self:center}
+.gs-num b{font-family:var(--num);font-weight:200;font-size:28px;line-height:1}.gs-num span{font-size:13px;color:var(--muted)}
+.gs-num em{margin-left:auto;font-style:normal;font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--teal)}
+.prog-list{overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin;margin:0 -10px !important;padding:0 10px 4px !important}
+.panel-r{position:absolute;right:0;top:40px;width:260px;max-height:calc(100% - 44px);display:flex;flex-direction:column;z-index:2;overflow-y:auto;scrollbar-width:none}
+.panel-r::-webkit-scrollbar{display:none}
+.card{padding:16px 18px}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.donut-row{display:flex;gap:16px;align-items:center}
+/* 足跡方格地圖 */
+.foot-stat{display:flex;align-items:baseline;gap:6px;margin:0 0 10px}
+.foot-stat b{font-family:var(--num);font-weight:200;font-size:26px;line-height:1}
+.foot-stat span{font-size:12px;color:var(--muted)}
+.foot-stat em{margin-left:auto;font-style:normal;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--teal)}
+.tiles{display:grid;grid-template-columns:repeat(13,1fr);grid-auto-rows:auto;gap:2px}
+.tile{aspect-ratio:1;border:0;padding:0;border-radius:3px;background:var(--line);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.tile.on{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.tile:hover,.tile.sel{transform:scale(1.25);position:relative;z-index:1;box-shadow:0 0 0 1.5px var(--ink)}
+.abroads{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.abroad{font:inherit;font-size:11px;padding:2px 9px 2px 7px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:5px}
+.abroad::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+.abroad.sel{border-color:var(--ink)}
+.gstats{display:flex;gap:18px;flex-wrap:wrap}.gstat-head .gstats{gap:26px;flex-wrap:nowrap}.gstats div{display:flex;flex-direction:column;align-items:flex-start}
+.gstats b{font-family:var(--num);font-weight:200;font-size:30px;line-height:1}.gstats span{margin-top:4px;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--muted)}
+.pinmap{margin:8px auto 28px;max-width:1200px}
+.pl-card{padding:14px 16px 12px}.pl-card .card-h{margin-bottom:6px}
+.pl-svg{display:block;width:100%;height:auto;overflow:visible}
+.pl-svg .pref{fill:var(--line);stroke:var(--bg);stroke-width:3}
+.pl-svg .pref.shop{fill:rgba(31,158,138,.18)}.pl-svg .pref.own{fill:rgba(31,158,138,.5)}
+.pl-inset{fill:none;stroke:var(--faint);stroke-width:3;stroke-dasharray:12 9}
+.pl-box{fill:none;stroke:var(--muted);stroke-width:3;opacity:.7}
+.pl-tab{fill:var(--bg);stroke:var(--muted);stroke-width:3}
+.pl-tt{font-family:var(--mono);font-weight:600;letter-spacing:.14em;fill:var(--ink);text-anchor:middle}
+.pl-l{fill:none;stroke:var(--faint);stroke-width:3;stroke-dasharray:9 8;stroke-linejoin:round}.pl-l.on{stroke:#1f9e8a;stroke-width:3.5;stroke-dasharray:none}
+.pl-d{fill:var(--faint)}.pl-d.on{fill:#1f9e8a}
+.pl-b text{text-anchor:middle;fill:var(--ink)}.pl-zh{font-weight:600}.pl-en{font-family:var(--mono);font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.pl-b image{filter:drop-shadow(0 8px 10px rgba(0,0,0,.22));transition:opacity .2s}a.pl-b:hover image{opacity:.85}
+.jm-card{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:28px;align-items:start}
+.jm-svg{display:block;width:100%;height:auto}
+.jm-card .pref{fill:color-mix(in srgb, var(--ink) 9%, transparent);stroke:var(--bg);stroke-width:2.5}
+.jm-d{fill:var(--bg);stroke:var(--faint);stroke-width:3;cursor:pointer}.jm-d.on{fill:var(--c);stroke:var(--bg);stroke-width:4}.jm-d.sel{stroke:var(--c);stroke-width:5}
+.jm-t{font-family:var(--mono);fill:var(--muted);letter-spacing:.04em}
+.jm-l{stroke:var(--c);stroke-width:3}.jm-l2{stroke:var(--muted);stroke-width:1.6}.jm-true{fill:var(--muted)}
+.jm-rows{display:flex;flex-direction:column;gap:1px;font-size:12.5px}.jm-rows .hm-row small{margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:.06em;opacity:.7}
+.jm-c image{filter:drop-shadow(0 6px 8px rgba(0,0,0,.22))}.jm-c text{text-anchor:middle;fill:var(--ink)}.jm-c:hover image{opacity:.85}
+.jm-code{font-family:var(--mono);font-weight:600;letter-spacing:.06em}.jm-no{fill:var(--muted)}
+.jm-cap{font-family:var(--mono);font-size:24px;letter-spacing:.14em;fill:var(--muted)}
+.jm-info{font-size:11px;letter-spacing:.06em;color:var(--muted);text-align:center;padding:10px 0 2px;min-height:1.6em}.jm-info b{color:var(--ink)}.jm-info a{color:var(--c)}
+.jm-side{display:flex;flex-direction:column;gap:14px}.jm-side-h{margin-bottom:2px}
+.jm-rh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.jm-rh b{font-weight:600;font-size:14px}
+.jm-seats{display:flex;flex-wrap:wrap;gap:4px}
+.jm-seats i,.jm-seats a{text-decoration:none;font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;padding:3px 0;width:34px;text-align:center;border-radius:5px;border:1px solid var(--line);color:var(--faint);cursor:pointer}
+.jm-seats a.on{background:var(--c);border-color:var(--c);color:#fff}.jm-seats a.on:hover{filter:brightness(1.1)}.jm-seats i.sel{border-color:var(--c);color:var(--ink)}.jm-seats a.on.sel{color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--c)}
+.jm-legend{display:flex;align-items:center;gap:6px;margin-top:2px}.jm-legend i{width:12px;height:12px;border-radius:3px;border:1px solid var(--line);display:inline-block}.jm-legend i.on{background:var(--c);border-color:var(--c)}
+@media (max-width:860px){.jm-card{grid-template-columns:1fr}.jm-side{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}.jm-side-h,.jm-legend{grid-column:1/-1}.jm-side:has(.jm-grid10),.jm-side:has(.jm-rows){display:flex}}
+.jm-grid10{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}.jm-grid10 i,.jm-grid10 a{width:auto;font-size:9px;padding:3px 0}
+.hm-row{display:flex;gap:10px;align-items:baseline;padding:4px 8px;border-radius:8px;color:var(--faint);text-decoration:none;line-height:1.35}
+.hm-row b{width:1.6em;text-align:right;flex:none;font-weight:600}.hm-row em{font-style:normal;margin-right:6px;color:inherit;opacity:.8}
+.hm-row.on{color:var(--ink)}.hm-row.on b,.hm-row.on em{color:var(--c);opacity:1}.hm-row.sel,.hm-row:hover{background:color-mix(in srgb, var(--c) 12%, transparent)}
+.pl-b.miss text{opacity:.5}.pl-q{fill:var(--bg);stroke:var(--faint);stroke-width:4;stroke-dasharray:12 9}.pl-qt{fill:var(--faint);font-family:var(--num);font-weight:300}
+@media (max-width:639px){.pl-card{padding:10px 8px 8px}}
+.linkbtn{font:inherit;color:var(--teal);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.foot-info{margin-top:10px;font-size:10px;letter-spacing:.08em;min-height:1.6em;text-transform:none}
+.donut{position:relative;width:84px;height:84px;flex:none}
+.donut svg{transform:rotate(-90deg)}
+.donut .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.donut .c b{font-family:var(--num);font-weight:300;font-size:24px;line-height:1}
+.donut .c span{font-size:9px;letter-spacing:.14em;font-family:var(--mono);color:var(--muted)}
+/* 收集進度卡 */
+.prog-total{display:flex;align-items:baseline;gap:6px;margin:0 0 8px}
+.prog-total b{font-family:var(--num);font-weight:200;font-size:30px;line-height:1;letter-spacing:-.02em}
+.prog-total span{font-family:var(--num);font-weight:300;font-size:18px;color:var(--muted)}
+.prog-total em{margin-left:auto;font-style:normal;font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--teal)}
+.prog-all{height:4px;margin:0 0 8px}
+.prog-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.prog-list a{display:flex;align-items:center;gap:12px;padding:3px 10px;line-height:1.35;margin:0 -10px;border-radius:10px;transition:background .15s}
+.prog-list a:hover{background:var(--line)}
+.prog-row{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.prog-row span{display:flex;align-items:center;gap:8px}
+.prog-row i{width:8px;height:8px;border-radius:50%;flex:none}
+.prog-row em{font-style:normal;font-family:var(--num);font-weight:300;font-size:16px}
+.prog-row small{font-size:12px;color:var(--muted)}
+.prog-body{flex:1;min-width:0}
+.prog-list .donut{flex:none}
+.prog-list .donut .c b{font-family:var(--num);font-weight:400;font-size:11px;letter-spacing:-.01em}
+.prog-sub{margin-top:3px;font-size:10px;letter-spacing:.12em}
+.legend{list-style:none;margin:0;padding:0;flex:1;font-size:13px}
+.legend li a{display:flex;align-items:center;gap:8px;padding:2px 0;color:inherit;text-decoration:none}.legend li a:hover{color:var(--teal)}
+.legend i{width:8px;height:8px;border-radius:50%;flex:none}
+.legend em{margin-left:auto;font-style:normal;font-family:var(--num);font-weight:300}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:14px 14px 10px}
+.chip{font:inherit;font-size:12px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:3px 11px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* 全部收藏 */
+.collection{padding:6px 10px 12px}
+.collection .chips{padding:12px 8px 12px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 10px}
+.row{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;transition:background .15s}
+.row:hover{background:var(--line)}
+.row img{width:52px;height:52px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2))}
+.row b{display:block;font-weight:500;font-size:14px;line-height:1.3}
+.row .mono{font-size:10px;letter-spacing:.1em}
+.hint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);white-space:nowrap;z-index:2}
+.tip{position:absolute;z-index:3;pointer-events:none;padding:6px 12px;font-size:13px;transform:translate(-50%,-140%);white-space:nowrap;opacity:0;transition:opacity .15s}
+.tip.on{opacity:1}
+
+/* ---------- series strip ---------- */
+.section-h{display:flex;justify-content:space-between;align-items:baseline;margin:56px 0 16px}
+.series{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.s-card{display:block;padding:20px;transition:transform .25s cubic-bezier(.2,.7,.2,1),box-shadow .25s}
+a.s-card:hover{transform:translateY(-4px);box-shadow:0 20px 50px -18px rgba(30,60,55,.3)}
+.s-thumbs{display:flex;height:84px;align-items:center;margin-bottom:18px}
+.s-thumbs img{width:72px;height:72px;object-fit:contain;margin-right:-18px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.22))}
+.s-card h3{margin:0;font-size:18px;font-weight:500}
+.s-meta{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
+.s-meta b{font-family:var(--num);font-weight:300;font-size:22px}
+.pbar{height:3px;border-radius:2px;background:var(--line);margin-top:10px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--teal)}
+.s-card.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:210px;border-style:dashed;color:var(--muted);text-align:center;box-shadow:none;background:transparent;border-color:var(--faint)}
+
+/* ---------- category page ---------- */
+.cat-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin:26px 0 22px}
+.cat-head h1{margin:6px 0 4px;font-weight:300;font-size:40px;letter-spacing:.02em;line-height:1.15}
+.cat-head p{margin:0;color:var(--muted)}
+.ring-stat{display:flex;align-items:center;gap:16px}
+.ring-stat .stat b{white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+.piece{position:relative;display:flex;flex-direction:column;align-items:center;padding:26px 16px 16px;perspective:600px;transition:transform .25s cubic-bezier(.2,.7,.2,1),box-shadow .25s}
+a.piece:hover{transform:translateY(-4px);box-shadow:0 20px 50px -18px rgba(30,60,55,.3)}
+.piece img{width:128px;height:128px;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(0,0,0,.25));transition:transform .4s cubic-bezier(.2,.7,.2,1)}
+a.piece:hover img{transform:rotateY(-14deg) rotateX(6deg) scale(1.04)}
+.piece b{margin-top:16px;font-weight:500;font-size:15px;text-align:center}
+.piece .mono{margin-top:2px;font-size:10px;letter-spacing:.12em}
+.piece.missing{background:transparent;box-shadow:none;border:1px dashed var(--faint)}
+.piece.missing .ghost{width:128px;height:128px;border:1.5px dashed var(--faint);display:grid;place-items:center;color:var(--faint);font-family:var(--num);font-weight:200;font-size:40px}
+.piece.missing .ghost.round{border-radius:50%}.piece.missing .ghost.rounded{border-radius:18%}
+.piece.missing .ghost.paper{width:92px;border-radius:4px}
+.piece.missing b{color:var(--muted);font-weight:400}
+.piece .design{margin-top:3px;font-size:12px;color:var(--teal);text-align:center} .piece.missing .design{color:var(--muted)}
+.gf{margin:0 0 18px;padding:16px 18px}.gf-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.gf-type{display:flex;gap:6px}.gf .chip small{color:var(--faint);font-size:10px;margin-left:2px}.gf .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.gf .chip[aria-pressed="true"] small{color:inherit;opacity:.7}
+.gf-count{margin-left:auto}.gf-count:empty{display:none}.gf-rows{columns:2;column-gap:32px}
+.gf-row{display:flex;gap:10px;align-items:flex-start;break-inside:avoid;margin-bottom:8px}.gf-row[hidden]{display:none}
+.gf-pref{flex:none;width:64px;text-align:left;font:inherit;font-size:12px;font-weight:600;color:var(--ink);background:none;border:0;padding:4px 0;cursor:pointer}.gf-pref small{font-family:var(--mono);font-weight:400;color:var(--faint);margin-left:5px}
+.gf-pref[aria-pressed="true"]{color:var(--c, var(--teal))}.gf-pref[aria-pressed="true"] small{color:inherit}
+.gf-chips{display:flex;flex-wrap:wrap;gap:5px}.gf-s.tera{border-style:dashed}.gf-s[hidden]{display:none}
+.gf-more{display:none;margin-top:10px}
+@media (max-width:760px){.gf-rows{columns:1}.gf-count{margin-left:0;width:100%}
+  .gf:not(.open) .gf-row:nth-child(n+5){display:none}.gf-more{display:block}}
+.filters{display:flex;gap:6px;margin-bottom:18px}
+
+/* ---------- item page ---------- */
+.detail{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:center;margin-top:10px}
+.detail .stage-wrap{position:relative;height:560px}
+.info{padding:30px 30px 24px}
+.info h1{margin:8px 0 22px;font-weight:300;font-size:36px;line-height:1.2}
+.info h1 .en{display:block;margin-top:4px;font-family:var(--mono);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.maplink{font-size:13px;color:var(--teal)}.maplink:hover{text-decoration:underline}
+.info dl{display:grid;grid-template-columns:110px 1fr;gap:12px 10px;margin:0 0 22px;align-items:baseline}
+.info dd{margin:0;font-size:15px}
+.info blockquote{margin:0;padding:14px 16px;border-radius:10px;background:var(--line);font-size:15px}
+.pn{display:flex;justify-content:space-between;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+.pn a{font-size:14px}.pn a:hover{color:var(--teal)}
+
+/* ---------- loading state ---------- */
+.stage.loading::after{
+  content:"";position:absolute;left:50%;top:50%;width:min(46%,420px);aspect-ratio:3.2/1;
+  border:1px dashed var(--faint);border-radius:50%;transform:translate(-50%,-50%);
+  animation:breathe 1.6s ease-in-out infinite
+}
+@keyframes breathe{0%,100%{opacity:.25;transform:translate(-50%,-50%) scale(.96)}50%{opacity:.8;transform:translate(-50%,-50%) scale(1)}}
+
+/* ---------- caption under the turntable ---------- */
+.caption{position:absolute;left:50%;bottom:40px;transform:translate(-50%,6px);z-index:2;text-align:center;opacity:0;transition:opacity .35s,transform .35s}
+.caption.on{opacity:1;transform:translate(-50%,0)}
+.caption b{display:block;font-weight:400;font-size:20px;letter-spacing:.04em}
+.caption .mono{font-size:10px;letter-spacing:.16em}
+.caption a:hover b{color:var(--teal)}
+
+/* ---------- category turntable ---------- */
+.cat-stage{position:relative;margin:-10px 0 22px}
+.cat-stage .stage{position:relative;height:460px}
+.cat-stage .caption{position:relative;left:auto;bottom:auto;margin-top:-26px;transform:translateY(6px)}
+.cat-stage .caption.on{transform:none}
+.caption .mono{white-space:nowrap}
+
+/* ---------- same-series strip ---------- */
+.strip{display:flex;gap:10px;flex-wrap:wrap}
+.strip a{display:grid;place-items:center;width:64px;height:64px;border-radius:14px;transition:background .2s,transform .2s}
+.strip a:hover{background:var(--line);transform:translateY(-2px)}
+.strip a.on{background:var(--glass);box-shadow:var(--glass-shadow),inset 0 0 0 1px var(--glass-line)}
+.strip img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 4px 5px rgba(0,0,0,.2))}
+
+/* ---------- page entrance ---------- */
+.enter > *{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+.enter > *:nth-child(2){animation-delay:.05s}
+.enter > *:nth-child(3){animation-delay:.1s}
+.enter > *:nth-child(4){animation-delay:.15s}
+.enter > *:nth-child(n+5){animation-delay:.2s}
+.enter .grid > *{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.enter .grid > *:nth-child(2){animation-delay:.04s}.enter .grid > *:nth-child(3){animation-delay:.08s}
+.enter .grid > *:nth-child(4){animation-delay:.12s}.enter .grid > *:nth-child(5){animation-delay:.16s}
+.enter .grid > *:nth-child(n+6){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ .enter > *,.enter .grid > *{animation:none} .stage.loading::after{animation:none} }
+
+/* fallback (no WebGL) */
+.fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:120px 300px}
+.fallback img{width:110px;filter:drop-shadow(0 12px 14px rgba(0,0,0,.25))}
+
+@media (max-width:1000px){
+  .hero{height:auto;display:flex;flex-direction:column;gap:14px}
+  .stage{position:relative;height:440px;order:-1}
+  .panel-l,.panel-r{position:static;width:auto;max-height:none}
+  .panel-l{flex-direction:row;flex-wrap:wrap}.panel-l>*,.panel-l>.card{flex:1 1 250px}
+  .hint{position:static;transform:none;text-align:center;order:-1;margin-top:-8px}
+  .hero .caption{position:relative;left:auto;bottom:auto;order:-1;margin-top:-30px;transform:translateY(6px)}
+  .hero .caption.on{transform:none}
+  .detail{grid-template-columns:1fr}
+  .detail .stage-wrap{height:400px}
+  .fallback{padding:40px}
+}
+@media (max-width:560px){
+  .wrap{padding:22px 16px 64px}
+  .title{font-size:17px;letter-spacing:.24em}
+  .top-r{width:100%;gap:14px}
+  .stats{gap:18px;flex:1;justify-content:space-between}
+  .stat b{font-size:26px}
+  .stage{height:360px}
+  .cat-stage .stage{height:280px}
+  .caption b{font-size:17px}
+  .cat-head h1{font-size:30px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .piece{padding:18px 10px 12px}
+  .piece img,.piece.missing .ghost{width:96px;height:96px}
+  .info{padding:22px}
+  .info h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script type="module">
+// ======================= 收藏系列資料（以下每類保留幾筆作為結構範本，可自行增刪替換） =======================
+const CATEGORIES = [
+  // 1. ポケモンセンター（保留部分範本，總數 19 採門市海報地圖 pinmap）
+  { slug:"pokecen", showGot:true, name:"ポケモンセンター", short:"ポケモンセンター", code:"POKÉMON CENTER",
+    desc:"各地寶可夢中心的限定ロゴピンズ（門市標誌徽章）。",
+    shape:"rounded", metal:"#d4b25e",
+    total:19, layout:"pinmap",
+    style:{c1:"#d93a2c",c2:"#8f1d14",ring:"#fff6f1"},
+    items:[
+      // --- 【範本】已收集（有 photo 會顯示實物去背徽章，沒有 photo 會自動生成 3D 紀念徽章） ---
+      {slug:"hiroshima", name:"廣島", en:"Hiroshima", owned:true, got:"2026-03", place:"廣島", photo:"photos/pokecen/hiroshima.webp", map:"https://maps.app.goo.gl/1ghXnx7KjQPJrycq7"},
+      {slug:"taipei", name:"台北", en:"Taipei", owned:true, got:"2025-12", place:"台北", photo:"photos/pokecen/taipei.webp", map:"https://maps.app.goo.gl/4DfSk34SJ8MDVqtH9"},
+      {slug:"fukuoka", name:"福岡", en:"Fukuoka", owned:true, got:"2025-09", place:"福岡", photo:"photos/pokecen/fukuoka.webp", map:"https://maps.app.goo.gl/jbijHP547buEAp1b6"},
+      {slug:"tokyo-dx", name:"東京日本橋", en:"Tokyo DX", owned:true, got:"2025-09", place:"東京", photo:"photos/pokecen/tokyo-dx.webp", map:"https://maps.app.goo.gl/qsY2Y3BsZW9GmboF9"},
+      {slug:"kyoto", name:"京都", en:"Kyoto", owned:true, got:"2026-11", place:"京都", photo:"photos/pokecen/kyoto.webp", map:"https://www.google.com/maps/search/?api=1&query=ポケモンセンターキョウト"},
+      {slug:"osaka", name:"大阪", en:"Osaka", owned:true, got:"2026-11", place:"大阪", photo:"photos/pokecen/osaka.webp", map:"https://www.google.com/maps/search/?api=1&query=ポケモンセンターオーサカ"},
+      {slug:"singapore", name:"新加坡", en:"Singapore", owned:true, got:"2025-12", place:"新加坡", photo:"photos/pokecen/singapore.webp", map:"https://maps.app.goo.gl/vhDqQ74JNjYVFeJs9"},
+      // --- 【範本】未收集（owned: false，地圖與列表會顯示為待收集佔位） ---
+      {slug:"skytree", name:"晴空塔", en:"Skytree Town", owned:false, place:"東京"},
+      {slug:"mega-tokyo", name:"池袋", en:"Mega Tokyo", owned:false, place:"東京"},
+      {slug:"kanazawa", name:"金澤", en:"Kanazawa", owned:false, place:"石川"},
+      {slug:"tohoku", name:"仙台", en:"Tohoku", owned:false, place:"宮城"},
+      {slug:"nagoya", name:"名古屋", en:"Nagoya", owned:false, place:"愛知"},
+      {slug:"sapporo", name:"札幌", en:"Sapporo", owned:false, place:"北海道"},
+      {slug:"kagawa", name:"香川", en:"Kagawa", owned:false, place:"香川"},
+      {slug:"tokyo-bay", name:"東京灣", en:"Tokyo-Bay", owned:false, place:"千葉"},
+      {slug:"yokohama", name:"橫濱", en:"Yokohama", owned:false, place:"神奈川"},
+      {slug:"osaka-dx", name:"大阪 DX", en:"Osaka DX", owned:false, place:"大阪"},
+      {slug:"okinawa", name:"沖繩", en:"Okinawa", owned:false, place:"沖繩"},
+      {slug:"bangkok", name:"曼谷", en:"Bangkok", owned:false, place:"曼谷", note:"2026-12-01 開幕（centralwOrld），代表寶可夢是謝米。"},
+    ]},
+
+  // 2. ポケふた（新增系列：圓形人孔蓋 + 地圖標出數量與位置 pokefutamap）
+  // 說明：每個項目需在下方 POKEFUTA_LL 填入對應的 [緯度, 經度] 座標；若沒放 photo，系統會自動產生 3D 圓形人孔蓋徽章
+  { slug:"pokefuta", showGot:true, layout:"pokefutamap", name:"ポケふた", short:"ポケふた", code:"POKÉ LID",
+    desc:"日本各地設置的寶可夢彩繪人孔蓋（ポケふた）巡禮紀錄。",
+    shape:"round", metal:"#8c929a",
+    total:355,
+    style:{c1:"#2b7a9b",c2:"#164459",ring:"#eef6f9"},
+    items:[
+      // --- 【範本】已收集人孔蓋（可補上 photo:"photos/pokefuta/xxx.webp"） ---
+      {slug:"pf-ibusuki-eevee", name:"指宿市・伊布", en:"Ibusuki · Eevee", owned:true, got:"2025-09", place:"鹿兒島", addr:"鹿児島県指宿市湊1-1-1（指宿站前）", note:"鹿兒島縣指宿市（いぶすき＝伊布喜歡）第 1 枚人孔蓋。"},
+      {slug:"pf-ueno-tyrantrum", name:"上野恩賜公園・怪顎龍", en:"Ueno · Tyrantrum", owned:true, got:"2025-02", place:"東京", addr:"東京都台東区上野公園7-20（國立科學博物館前）", note:"國立科學博物館前的化石寶可夢主題人孔蓋。"},
+      {slug:"pf-kyoto-hooh", name:"京都市・鳳王", en:"Kyoto · Ho-Oh", owned:true, got:"2026-11", place:"京都", addr:"京都府京都市左京区岡崎最勝寺町（岡崎公園）"},
+      {slug:"pf-osaka-pikachu", name:"東大阪市・皮卡丘", en:"Higashiosaka · Pikachu", owned:true, got:"2026-11", place:"大阪", addr:"大阪府東大阪市松原南1-1-1（花園中央公園）"},
+      // --- 【範本】未收集／目標清單 ---
+      {slug:"pf-sapporo-vulpix", name:"札幌市・阿羅拉六尾", en:"Sapporo · Alolan Vulpix", owned:false, place:"北海道"},
+      {slug:"pf-sendai-lapras", name:"仙台市・拉普拉斯", en:"Sendai · Lapras", owned:false, place:"宮城"},
+      {slug:"pf-kagawa-slowpoke", name:"高松市・呆呆獸", en:"Takamatsu · Slowpoke", owned:false, place:"香川"},
+      {slug:"pf-tottori-sandshrew", name:"鳥取市・穿山鼠", en:"Tottori · Sandshrew", owned:false, place:"鳥取"},
+    ]},
+
+  // 3. 御朱印（保留 grouped 社寺分類模式與神社／寺院篩選器，保留幾筆不同縣市作為範本）
+  { slug:"goshuin", name:"御朱印", short:"御朱印", code:"GOSHUIN", grouped:true,
+    desc:"神社與寺院的御朱印，參拜後請領。",
+    trip:"參拜紀錄", metal:"#b8a47a",
+    style:{c1:"#2f3b4a",c2:"#1a222c",ring:"#efe8dc"},
+    items:[
+      // --- 【範本】御朱印（grouped 模式：同間社寺可有多筆不同 design） ---
+      {slug:"imamiya-ebisu", name:"今宮戎神社", design:"通常版", owned:true, place:"大阪", date:"2026-12-03", addr:"大阪府大阪市浪速区恵美須西1-6-10", photo:"photos/goshuin/imamiya-ebisu.webp", kind:"paper"},
+      {slug:"imamiya-ebisu-nanten", name:"今宮戎神社", design:"冬（南天與白狐）", owned:true, place:"大阪", date:"2026-12-03", addr:"大阪府大阪市浪速区恵美須西1-6-10", photo:"photos/goshuin/imamiya-ebisu-nanten.webp", kind:"paper"},
+      {slug:"izumo-taisha-2026", name:"出雲大社", design:"御本殿", owned:true, place:"島根", date:"2026-12-02", addr:"島根県出雲市大社町杵築東195", photo:"photos/goshuin/izumo-taisha-2026.webp", kind:"paper"},
+      {slug:"iwashimizu", name:"石清水八幡宮", design:"通常版", owned:true, place:"京都", date:"2026-11-30", addr:"京都府八幡市八幡高坊30", photo:"photos/goshuin/iwashimizu.webp", kind:"paper"},
+      {slug:"hozenji", name:"法善寺", design:"月影（見開き）", owned:true, place:"大阪", date:"2026-11-29", addr:"大阪府大阪市中央区難波1-2-16", photo:"photos/goshuin/hozenji.webp", kind:"paper"},
+      {slug:"kushida", name:"櫛田神社", design:"通常版", owned:true, place:"福岡", date:"2026-03-12", addr:"福岡県福岡市博多区上川端町1-41", photo:"photos/goshuin/kushida.webp", kind:"paper", note:"博多總鎮守。"},
+      {slug:"meiji-jingu", name:"明治神宮", design:"見開き", owned:true, place:"東京", date:"2026-01-18", addr:"東京都渋谷区代々木神園町1-1", photo:"photos/goshuin/meiji-jingu.webp", kind:"paper"},
+      {slug:"daiganji", name:"大願寺", design:"嚴島辨財天", owned:true, place:"廣島", date:"2025-12-05", addr:"広島県廿日市市宮島町3", photo:"photos/goshuin/daiganji.webp", kind:"paper"},
+    ]},
+
+  // 4. 御翔印（保留 JAL 56 機場與航點地圖 jalmap，保留幾筆已收集＋未收集範本）
+  { slug:"goshoin", layout:"jalmap", showGot:true, name:"御翔印", short:"御翔印", code:"JAL GOSHOIN",
+    desc:"JAL 國內線各機場的御翔印，機場版的御朱印。",
+    shape:"paper", metal:"#efeae0", total:56,
+    style:{c1:"#c8102e",c2:"#7d0a1c",ring:"#ffffff"},
+    items:[
+      // --- 【範本】已收集機場（須在 JAL_LL 有對應座標） ---
+      {slug:"itm", name:"大阪伊丹機場", en:"ITM", no:2, owned:true, got:"2026-12", place:"大阪", photo:"photos/goshoin/itm.webp", kind:"paper"},
+      {slug:"izumo", name:"出雲機場", en:"IZO", no:21, owned:true, place:"島根", photo:"photos/goshoin/izumo.webp", kind:"paper", note:"右側加寫了「出雲緣結」。"},
+      {slug:"fukuoka", name:"福岡機場", en:"FUK", no:25, owned:true, got:"2026-03", place:"福岡", photo:"photos/goshoin/fukuoka.webp", kind:"paper"},
+      {slug:"narita", name:"成田國際機場", en:"NRT", no:35, owned:true, place:"千葉", photo:"photos/goshoin/narita.webp", kind:"paper"},
+      {slug:"new-chitose", name:"新千歲機場", en:"CTS", no:43, owned:true, got:"2026-11", place:"北海道", photo:"photos/goshoin/new-chitose.webp", kind:"paper"},
+      {slug:"kansai", name:"關西國際機場", en:"KIX", no:47, owned:true, place:"大阪", photo:"photos/goshoin/kansai.webp", kind:"paper"},
+      // extra:true 為特別版，不算進 56 座收集進度
+      {slug:"kix-kouko", name:"關西國際機場 來港記念", en:"KIX", extra:true, owned:true, got:"2025-12", place:"大阪", photo:"photos/goshoin/kix-kouko.webp", kind:"paper", note:"關西機場自行發行的來港記念御朱印。"},
+      // --- 【範本】未收集機場 ---
+      {slug:"hnd", name:"東京羽田機場", en:"HND", no:1, owned:false, place:"東京"},
+      {slug:"sdj", name:"仙台機場", en:"SDJ", no:5, owned:false, place:"宮城"},
+      {slug:"oka", name:"那霸機場", en:"OKA", no:27, owned:false, place:"沖繩"},
+      {slug:"hij", name:"廣島機場", en:"HIJ", no:45, owned:false, place:"廣島"},
+      {slug:"ngo", name:"中部國際機場", en:"NGO", no:51, owned:false, place:"愛知"},
+    ]},
+
+  // 5. 百名城（保留百名城地圖 castlemap，保留幾筆已登城＋未登城範本，完整 200 城可隨時補回）
+  { slug:"castle", layout:"castlemap", name:"百名城", short:"百名城", code:"100 CASTLES",
+    desc:"日本100名城（No.1–100）與續日本100名城（No.101–200）的登城印章。",
+    metal:"#c9a24a", total:200,
+    style:{c1:"#3d4a5c",c2:"#1f2833",ring:"#f3efe6"},
+    items:[
+      // --- 【範本】已登城 ---
+      {slug:"c021", name:"江戶城", no:21, owned:true, place:"東京", date:"2025-02-26", photo:"photos/castle/edo.webp", kind:"paper"},
+      {slug:"c054", name:"大阪城", no:54, owned:true, place:"大阪", date:"2023-06-04", photo:"photos/castle/osaka.webp", kind:"paper"},
+      {slug:"c059", name:"姬路城", no:59, owned:true, place:"兵庫", date:"2025-12-06", photo:"photos/castle/himeji.webp", kind:"paper"},
+      {slug:"c070", name:"岡山城", no:70, owned:true, place:"岡山", date:"2025-12-06", photo:"photos/castle/okayama.webp", kind:"paper"},
+      {slug:"c073", name:"廣島城", no:73, owned:true, place:"廣島", date:"2025-12-04", photo:"photos/castle/hiroshima.webp", kind:"paper"},
+      // --- 【範本】未登城 ---
+      {slug:"c002", name:"五稜郭", no:2, owned:false, place:"北海道"},
+      {slug:"c004", name:"弘前城", no:4, owned:false, place:"青森"},
+      {slug:"c029", name:"松本城", no:29, owned:false, place:"長野"},
+      {slug:"c043", name:"犬山城", no:43, owned:false, place:"愛知"},
+      {slug:"c050", name:"彦根城", no:50, owned:false, place:"滋賀"},
+      {slug:"c053", name:"二條城", no:53, owned:false, place:"京都"},
+      {slug:"c081", name:"松山城", no:81, owned:false, place:"愛媛"},
+      {slug:"c092", name:"熊本城", no:92, owned:false, place:"熊本"},
+      {slug:"c100", name:"首里城", no:100, owned:false, place:"沖繩"},
+      {slug:"c141", name:"郡上八幡城", no:141, owned:false, place:"岐阜"},
+    ]},
+
+  // 6. 觀光列車（新增系列：紀念乘車證，不設總數上限，採 trip 模式 + 3D 紙本乘車證轉盤）
+  { slug:"tourist-train", name:"觀光列車", short:"觀光列車", code:"TOURIST TRAIN",
+    desc:"日本各地觀光列車的紀念乘車證（記念乗車証）與乘車紀錄。",
+    trip:"搭乘紀錄", shape:"paper", metal:"#c8a96e",
+    style:{c1:"#234e44",c2:"#122b25",ring:"#f4efe4"},
+    items:[
+      // --- 【範本】紀念乘車證（kind:"paper" 會在 3D 舞台呈現有厚度的紙卡；place 填主要運行縣市，會同步點亮首頁足跡地圖） ---
+      {slug:"yufuin-no-mori", name:"由布院之森", en:"Yufuin no Mori", owned:true, date:"2026-03-09", place:"大分", kind:"paper", note:"JR 九州（博多 ⇄ 由布院・別府），車內蓋印紀念乘車證。"},
+      {slug:"spacia-x", name:"SPACIA X", en:"Tobu Spacia X", owned:true, date:"2025-11-15", place:"栃木", kind:"paper", note:"東武鐵道（淺草 ⇄ 東武日光・鬼怒川溫泉）。"},
+      {slug:"aoniyoshi", name:"あをによし", en:"Aoniyoshi", owned:true, date:"2026-11-28", place:"奈良", kind:"paper", note:"近鐵觀光特急（大阪難波 ⇄ 近鐵奈良 ⇄ 京都）。"},
+      {slug:"sl-yamaguchi", name:"SL 山口號", en:"SL Yamaguchi", owned:true, date:"2025-12-07", place:"山口", kind:"paper", note:"JR 西日本（新山口 ⇄ 津和野）。"},
+    ]},
+];
+
+// 6 個系列的專屬代表色（冷暖協調、彼此區分）
+const SERIES_COLORS = ["#d9534f","#2ea3c4","#8f7cc8","#c83e4d","#4f6d8a","#1f9e8a"];
+
+// ======================= helpers =======================
+const app = document.getElementById("app");
+const CJK = `"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+const PHOTO_V = "20261207a";
+const photoAt = (item, size) => (size ? item.photo.replace(/([^/]+)$/, `${size}/$1`) : item.photo) + `?v=${PHOTO_V}`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const owned = c => {
+  const o = c.items.filter(i => i.owned);
+  if(!c.grouped) return o;
+  const first = new Map(); o.forEach((i,k) => { if(!first.has(i.name)) first.set(i.name, k); });
+  return o.map((i,k) => [i,k]).sort((a,b) => (b[0].date || "").localeCompare(a[0].date || "") || first.get(a[0].name) - first.get(b[0].name) || a[1] - b[1]).map(x => x[0]);
+};
+const siblings = (c, item) => c.grouped ? owned(c).filter(i => i.name === item.name && i !== item) : [];
+const placesOf = c => new Set(owned(c).map(i => i.name)).size;
+const isTemple = i => i.temple ?? /[寺院]$/.test(i.name);
+const prefOf = i => PLACE_ALIAS[i.place] || i.place;
+
+let prefFilter = null;
+let gType = "all", gPref = null;
+
+function gFilter(cat){
+  const o = owned(cat), by = new Map();
+  o.forEach(i => { const p = prefOf(i); if(!by.has(p)) by.set(p, new Map()); const m = by.get(p); m.set(i.name, (m.get(i.name) || 0) + 1); });
+  const rows = [...by].map(([p, m]) => ({p, n:[...m.values()].reduce((a, b) => a + b, 0), list:[...m].sort((a, b) => b[1] - a[1])})).sort((a, b) => b.n - a.n);
+  const nT = o.filter(isTemple).length;
+  return `<div class="glass card gf" id="gfilter">
+    <div class="gf-top"><span class="mono">Filter · 社寺篩選</span>
+      <div class="gf-type">${[["all", "全部", o.length], ["jinja", "神社", o.length - nT], ["tera", "寺院", nT]].map(([k, l, n]) => `<button class="chip" data-gt="${k}">${l} <small>${n}</small></button>`).join("")}</div>
+      <span class="mono gf-count" id="gf-count"></span></div>
+    <div class="gf-rows">${rows.map(r => `<div class="gf-row" data-pref="${esc(r.p)}"><button class="gf-pref" data-gp="${esc(r.p)}">${esc(r.p)}<small>${r.n}</small></button>
+      <div class="gf-chips">${r.list.map(([n, c]) => `<button class="chip gf-s${isTemple({name:n, temple:o.find(i => i.name === n).temple}) ? " tera" : ""}" data-gs="${esc(n)}">${esc(n)}${c > 1 ? ` <small>${c}</small>` : ""}</button>`).join("")}</div></div>`).join("")}</div>
+    <button class="linkbtn gf-more" id="gf-more">展開全部地區（${rows.length}）</button>
+  </div>`;
+}
+
+const counted = c => owned(c).filter(i => !i.extra);
+const allOwned = () => CATEGORIES.flatMap(c => owned(c).map(i => ({cat:c, item:i})));
+const no = (c,i) => (c.grouped || (c.trip && !totalOf(c))) ? (i.date || "").replaceAll("-","/") || "紀念" : i.extra ? "Special" : "No." + String(i.no ?? c.items.indexOf(i)+1).padStart(3,"0");
+
+// ======================= badge / ticket artwork (canvas) =======================
+function shapePath(ctx, cat, S, inset=0){
+  ctx.beginPath();
+  if(cat.shape === "rounded") ctx.roundRect(inset, inset, S-2*inset, S-2*inset, (S-2*inset)*.16);
+  else if(cat.shape === "paper") ctx.roundRect(S*.16 + inset, inset, S*.68 - 2*inset, S - 2*inset, S*.03);
+  else ctx.arc(S/2, S/2, S/2-inset, 0, Math.PI*2);
+}
+function splitName(n){
+  if(n.length <= 5) return [n];
+  if(n.includes("・")) return n.split("・");
+  if(n.includes(" ")) return n.split(" ");
+  const h = Math.ceil(n.length/2); return [n.slice(0,h), n.slice(h)];
+}
+function drawFace(cat, item, S=512, gloss=false){
+  const cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d"), st = cat.style;
+  shapePath(x, cat, S); x.save(); x.clip();
+  const g = x.createRadialGradient(S*.42,S*.38,S*.05,S/2,S/2,S*.62);
+  g.addColorStop(0, st.c1); g.addColorStop(.75, st.c1); g.addColorStop(1, st.c2);
+  x.fillStyle = g; x.fillRect(0,0,S,S);
+  // ring / border
+  x.lineWidth = cat.shape === "paper" ? S*.025 : S*.075; x.strokeStyle = st.ring; shapePath(x, cat, S, S*.085); x.stroke();
+  x.lineWidth = S*.01; x.strokeStyle = "rgba(255,255,255,.45)"; shapePath(x, cat, S, S*.15); x.stroke();
+  // top code
+  x.fillStyle = cat.shape === "paper" ? "rgba(255,255,255,.8)" : st.c2; x.textAlign = "center"; x.textBaseline = "middle";
+  x.font = `500 ${S*.036}px "IBM Plex Mono"`; x.letterSpacing = `${S*.01}px`;
+  x.fillText(cat.code, S/2, cat.shape === "paper" ? S*.19 : S*.085 + 1);
+  x.letterSpacing = "0px";
+  // name
+  const lines = splitName(item.name), fs = lines.length > 1 ? S*.105 : S*.13;
+  x.fillStyle = "#fff"; x.font = `700 ${fs}px ${CJK}`;
+  x.shadowColor = "rgba(0,0,0,.25)"; x.shadowOffsetY = S*.006; x.shadowBlur = S*.01;
+  lines.forEach((l,k) => x.fillText(l, S/2, S/2 + (k - (lines.length-1)/2) * fs * 1.15));
+  x.shadowColor = "transparent";
+  // number / date
+  x.font = `500 ${S*.036}px "IBM Plex Mono"`; x.fillStyle = "rgba(255,255,255,.75)"; x.letterSpacing = `${S*.008}px`;
+  x.fillText(no(cat,item), S/2, S*.77); x.letterSpacing = "0px";
+  if(gloss){
+    const gl = x.createLinearGradient(0,0,S,S);
+    gl.addColorStop(0,"rgba(255,255,255,.45)"); gl.addColorStop(.35,"rgba(255,255,255,.06)"); gl.addColorStop(.5,"rgba(255,255,255,0)");
+    x.fillStyle = gl; x.fillRect(0,0,S,S);
+  }
+  x.restore();
+  if(gloss){
+    x.lineWidth = S*.02; x.strokeStyle = cat.metal; shapePath(x, cat, S, S*.01); x.stroke();
+  }
+  return cv;
+}
+function drawBack(cat, item, S=512){
+  const cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d");
+  shapePath(x, cat, S); x.save(); x.clip();
+  const g = x.createLinearGradient(0,0,S,S);
+  g.addColorStop(0, "#f4f5f6"); g.addColorStop(.5, cat.metal); g.addColorStop(1, "#8d9399");
+  x.fillStyle = g; x.fillRect(0,0,S,S);
+  for(let r = 6; r < S*.75; r += 2.2){
+    x.strokeStyle = `rgba(${Math.random()<.5?255:0},${Math.random()<.5?255:0},${Math.random()<.5?255:0},${Math.random()*.05})`;
+    x.lineWidth = 1; x.beginPath(); x.arc(S/2,S/2,r,0,Math.PI*2); x.stroke();
+  }
+  x.textAlign = "center"; x.textBaseline = "middle";
+  const eng = (t, y, font) => { x.font = font; x.fillStyle = "rgba(255,255,255,.7)"; x.fillText(t, S/2, y+1.5); x.fillStyle = "rgba(40,45,50,.62)"; x.fillText(t, S/2, y); };
+  x.letterSpacing = `${S*.012}px`; eng("J.SALT CABINET", S*.3, `500 ${S*.034}px "IBM Plex Mono"`);
+  x.letterSpacing = "0px"; eng(cat.short, S*.46, `500 ${S*.065}px ${CJK}`);
+  eng(no(cat,item), S*.57, `500 ${S*.046}px "IBM Plex Mono"`);
+  x.restore();
+  return cv;
+}
+const thumbCache = new Map();
+function thumb(cat, item){
+  if(item.photo) return photoAt(item, "sm");
+  const k = cat.slug + "/" + item.slug;
+  if(!thumbCache.has(k)) thumbCache.set(k, drawFace(cat, item, 320, true).toDataURL("image/png"));
+  return thumbCache.get(k);
+}
+
+// ======================= three.js stage =======================
+let THREE = null, RoomEnvironment = null;
+async function loadThree(){
+  if(THREE) return true;
+  try{
+    THREE = await import("three");
+    ({ RoomEnvironment } = await import("three/addons/environments/RoomEnvironment.js"));
+    return true;
+  }catch(e){ console.warn("three.js 載入失敗，改用平面版", e); return false; }
+}
+function badgeShape(cat){
+  const s = new THREE.Shape();
+  if(cat.shape === "rounded"){
+    const a = -.5, w = 1, r = .16;
+    s.moveTo(a+r,a); s.lineTo(a+w-r,a); s.quadraticCurveTo(a+w,a,a+w,a+r); s.lineTo(a+w,a+w-r);
+    s.quadraticCurveTo(a+w,a+w,a+w-r,a+w); s.lineTo(a+r,a+w); s.quadraticCurveTo(a,a+w,a,a+w-r);
+    s.lineTo(a,a+r); s.quadraticCurveTo(a,a,a+r,a);
+  } else if(cat.shape === "paper"){
+    const w = .72, h = 1.04, r = .04, x = -w/2, y = -h/2;
+    s.moveTo(x+r,y); s.lineTo(x+w-r,y); s.quadraticCurveTo(x+w,y,x+w,y+r); s.lineTo(x+w,y+h-r);
+    s.quadraticCurveTo(x+w,y+h,x+w-r,y+h); s.lineTo(x+r,y+h); s.quadraticCurveTo(x,y+h,x,y+h-r);
+    s.lineTo(x,y+r); s.quadraticCurveTo(x,y,x+r,y);
+  } else s.absarc(0,0,.5,0,Math.PI*2,false);
+  return s;
+}
+function canvasTex(cv, renderer){
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.offset.set(.5,.5);
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+function photoTex(img, renderer, centered=false){
+  const t = new THREE.Texture(img);
+  t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  if(centered) t.offset.set(.5,.5);
+  return t;
+}
+function makePin(cat, item, renderer){
+  const img = item._img, ar = img.width / img.height, S = 1.18;
+  const W = ar >= 1 ? S : S * ar, H = ar >= 1 ? S / ar : S, T = .06, L = 12;
+  const geo = new THREE.PlaneGeometry(W, H);
+  const cv = document.createElement("canvas"), k = 512 / Math.max(img.width, img.height);
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  const x = cv.getContext("2d"); x.drawImage(img, 0, 0, cv.width, cv.height);
+  x.globalCompositeOperation = "source-in"; x.fillStyle = cat.metal; x.fillRect(0, 0, cv.width, cv.height);
+  const sil = new THREE.CanvasTexture(cv); sil.colorSpace = THREE.SRGBColorSpace;
+  const metal = new THREE.MeshStandardMaterial({map:sil, alphaTest:.5, metalness:.85, roughness:.34, envMapIntensity:1.8,
+    emissiveMap:sil, emissive:0xffffff, emissiveIntensity:.18, side:THREE.DoubleSide});
+  const g = new THREE.Group();
+  for(let i = 0; i < L; i++){ const m = new THREE.Mesh(geo, metal); m.position.z = -T/2 + i * T/(L-1); g.add(m); }
+  const tex = photoTex(img, renderer);
+  const front = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
+    map:tex, emissiveMap:tex, emissive:0xffffff, emissiveIntensity:.42, alphaTest:.5,
+    roughness:.5, metalness:0, clearcoat:.6, clearcoatRoughness:.12 }));
+  front.position.z = T/2 + .002; g.add(front);
+  const pinMat = new THREE.MeshStandardMaterial({color:"#c9ccd1", metalness:1, roughness:.25});
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .14, 16), pinMat);
+  post.rotation.x = Math.PI/2; post.position.z = -T/2 - .07; g.add(post);
+  const clutch = new THREE.Mesh(new THREE.CylinderGeometry(.075, .085, .035, 32), pinMat);
+  clutch.rotation.x = Math.PI/2; clutch.position.z = -T/2 - .12; g.add(clutch);
+  g.userData = {cat, item};
+  return g;
+}
+function makePaper(cat, item, renderer){
+  const img = item._img, ar = img.width / img.height, H = ar > .9 ? 1.12 : 1.4, W = H * ar, T = .014;
+  const tex = photoTex(img, renderer);
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.round(512 / ar);
+  const x = cv.getContext("2d"); x.fillStyle = "#f4f0e8"; x.fillRect(0, 0, cv.width, cv.height);
+  for(let i = 0; i < 260; i++){ x.strokeStyle = `rgba(150,130,100,${Math.random()*.08})`; x.beginPath(); const y = Math.random()*cv.height; x.moveTo(Math.random()*cv.width, y); x.lineTo(Math.random()*cv.width, y + (Math.random()-.5)*30); x.stroke(); }
+  x.fillStyle = "rgba(90,80,70,.55)"; x.textAlign = "center"; x.font = `500 22px "IBM Plex Mono"`; x.letterSpacing = "4px";
+  x.fillText(cat.code, cv.width/2, cv.height - 70); x.fillText([no(cat, item), item.en].filter(Boolean).join(" · "), cv.width/2, cv.height - 40);
+  const back = new THREE.CanvasTexture(cv); back.colorSpace = THREE.SRGBColorSpace;
+  const edge = new THREE.MeshStandardMaterial({color:"#efeae0", roughness:.9});
+  const mats = [edge, edge, edge, edge,
+    new THREE.MeshStandardMaterial({map:tex, emissiveMap:tex, emissive:0xffffff, emissiveIntensity:.5, roughness:.85}),
+    new THREE.MeshStandardMaterial({map:back, roughness:.9})];
+  const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(W, H, T), mats));
+  g.userData = {cat, item};
+  return g;
+}
+function makeBadge(cat, item, renderer){
+  if(item.photo && item._img && item.kind === "paper") return makePaper(cat, item, renderer);
+  if(item.photo && item._img && item.kind !== "card") return makePin(cat, item, renderer);
+  const isCard = item.photo && item._img && item.kind === "card";
+  const isPaperModel = cat.shape === "paper";
+  const shape = badgeShape(isCard ? {shape:"rounded"} : cat), depth = isPaperModel ? .016 : .06, bt = isPaperModel ? .004 : .018;
+  const geo = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled:true, bevelThickness:bt, bevelSize:isPaperModel ? .004 : .016, bevelSegments:6, curveSegments:80});
+  geo.translate(0,0,-depth/2);
+  const rim = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:isPaperModel ? "#efeae0" : cat.metal, metalness:isPaperModel ? .1 : 1, roughness:isPaperModel ? .85 : .22}));
+  const faceGeo = new THREE.ShapeGeometry(shape, 80);
+  const front = new THREE.Mesh(faceGeo, new THREE.MeshPhysicalMaterial({
+    ...(isCard
+      ? (t => ({map:t, emissiveMap:t, emissive:0xffffff, emissiveIntensity:.42}))(photoTex(item._img, renderer, true))
+      : {map:canvasTex(drawFace(cat,item,1024), renderer)}),
+    roughness:isPaperModel ? .75 : .38, metalness:0, clearcoat:isPaperModel ? .15 : 1, clearcoatRoughness:.05 }));
+  front.position.z = depth/2 + bt + .002;
+  const back = new THREE.Mesh(faceGeo, new THREE.MeshPhysicalMaterial({
+    map:canvasTex(drawBack(cat,item,1024), renderer), roughness:.42, metalness:isPaperModel ? .1 : .35, clearcoat:.3 }));
+  back.rotation.y = Math.PI; back.position.z = -(depth/2 + bt + .002);
+  const g = new THREE.Group(); g.add(rim, front, back);
+  g.userData = {cat, item}; g.scale.setScalar(1);
+  return g;
+}
+function softShadow(size, alpha=.32){
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+  const x = cv.getContext("2d"), gr = x.createRadialGradient(128,128,0,128,128,128);
+  gr.addColorStop(0, `rgba(20,40,36,${alpha})`); gr.addColorStop(1, "rgba(20,40,36,0)");
+  x.fillStyle = gr; x.fillRect(0,0,256,256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false}));
+  m.rotation.x = -Math.PI/2; return m;
+}
+
+function mountStage(el, mode, entries, opts={}){
+  const {tip, caption} = opts;
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  const cvs = renderer.domElement;
+  cvs.style.opacity = "0"; cvs.style.transition = "opacity .8s ease";
+  el.appendChild(cvs);
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+  const key = new THREE.DirectionalLight(0xffffff, 1.1);
+  key.position.set(2.5, 4, 3); scene.add(key);
+  const camera = new THREE.PerspectiveCamera(30, 1, .1, 100);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || /[?&]still/.test(location.search);
+
+  const holder = new THREE.Group(); scene.add(holder);
+  const badges = entries.map(e => makeBadge(e.cat, e.item, renderer));
+  const n = badges.length;
+  let R = 0, baseDist, singleScale = 2.3;
+  if(mode === "ring"){
+    R = Math.max(1.5, n * (opts.spacing || 1.08) / (Math.PI*2));
+    badges.forEach((b,i) => {
+      const a = i / n * Math.PI * 2;
+      b.position.set(Math.sin(a)*R, 0, Math.cos(a)*R); b.rotation.y = a;
+      b.userData.phase = i; b.userData.angle = a; b.userData.delay = reduce ? 0 : .15 + i * .07;
+      b.scale.setScalar(reduce ? 1 : .001);
+      holder.add(b);
+      const sh = softShadow(.95, .28); sh.position.set(Math.sin(a)*R, -.66, Math.cos(a)*R); holder.add(sh);
+      b.userData.shadow = sh; sh.material.opacity = reduce ? 1 : 0;
+    });
+    baseDist = R + 6.3;
+  } else {
+    const b = badges[0]; b.userData.delay = 0; b.scale.setScalar(reduce ? singleScale : .001); holder.add(b);
+    const sh = softShadow(2.2, .3); sh.position.y = -1.3; scene.add(sh);
+    baseDist = 6.6;
+  }
+
+  function resize(){
+    const w = el.clientWidth, h = el.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const z = (w >= 768 && opts.zoomWide) || opts.zoom || 1;
+    let d = baseDist * Math.max(z, 1.05 / camera.aspect);
+    const place = d => { camera.position.set(0, d * .44, d); camera.lookAt(0, -.3, 0); camera.updateMatrixWorld(); camera.updateProjectionMatrix(); };
+    const fits = d => { place(d); const v = new THREE.Vector3();
+      for(let k = 0; k < 48; k++){ const a = k / 48 * Math.PI * 2;
+        for(const sx of [-.75, .75]) for(const y of [-.75, .8]){
+          v.set(Math.sin(a)*R + Math.cos(a)*sx, y, Math.cos(a)*R - Math.sin(a)*sx).project(camera);
+          if(Math.abs(v.x) > .93 || v.y < -.84 || v.y > .95) return false; } }
+      return true; };
+    if(mode === "ring"){ if(!fits(d)){ let lo = d, hi = d * 3; for(let i = 0; i < 18; i++){ const m = (lo + hi) / 2; fits(m) ? hi = m : lo = m; } d = hi; } place(d); }
+    else { camera.position.set(0, .25, d); camera.lookAt(0, 0, 0); }
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize); ro.observe(el); resize();
+
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  let rotY = mode === "ring" || opts.noSpin ? 0 : -.5, rotX = .12, down = false, lastX = 0, lastY = 0, moved = 0, hovered = null;
+  const base = reduce || opts.noSpin ? 0 : (mode === "ring" ? .0026 : .006);
+  let vel = mode === "ring" && !reduce ? .05 : base;
+  const pick = e => {
+    const r = cvs.getBoundingClientRect();
+    ptr.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+    ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObjects(badges, true)[0];
+    let o = hit && hit.object; while(o && !o.userData.item) o = o.parent;
+    return o || null;
+  };
+  const onDown = e => { down = true; moved = 0; lastX = e.clientX; lastY = e.clientY; };
+  const onMove = e => {
+    if(down){
+      const dx = e.clientX - lastX, dy = e.clientY - lastY; moved += Math.abs(dx) + Math.abs(dy);
+      rotY += dx * .006; vel = dx * .006;
+      if(mode === "single") rotX = Math.max(-.6, Math.min(.6, rotX + dy * .005));
+      lastX = e.clientX; lastY = e.clientY;
+    }
+    if(mode === "ring"){
+      hovered = down && moved > 4 ? null : pick(e);
+      cvs.style.cursor = hovered ? "pointer" : "";
+      if(tip){
+        if(hovered){ const r = el.getBoundingClientRect(); tip.textContent = hovered.userData.item.name;
+          tip.style.left = (e.clientX - r.left) + "px"; tip.style.top = (e.clientY - r.top) + "px"; tip.classList.add("on"); }
+        else tip.classList.remove("on");
+      }
+    }
+  };
+  const onUp = e => {
+    if(mode === "ring" && down && moved < 6){ const o = pick(e); if(o) location.hash = `#/${o.userData.cat.slug}/${o.userData.item.slug}`; }
+    down = false;
+  };
+  const onLeave = () => { down = false; hovered = null; tip && tip.classList.remove("on"); };
+  cvs.addEventListener("pointerdown", onDown);
+  cvs.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  cvs.addEventListener("pointerleave", onLeave);
+
+  let front = null;
+  function updateCaption(){
+    if(!caption || mode !== "ring") return;
+    let best = null, bestZ = -Infinity;
+    badges.forEach(b => { const z = Math.cos(b.userData.angle + rotY); if(z > bestZ){ bestZ = z; best = b; } });
+    if(best !== front){
+      front = best;
+      const {cat, item} = best.userData;
+      caption.classList.remove("on");
+      caption.innerHTML = `<a href="#/${cat.slug}/${item.slug}"><b>${esc(item.name)}</b><span class="mono">${item.design ? `${esc(item.design)} · ${esc(item.place)}` : `${esc(cat.short)} · ${esc(item.place)}`}</span></a>`;
+      requestAnimationFrame(() => caption.classList.add("on"));
+    }
+  }
+
+  const ease = p => 1 - Math.pow(1 - Math.min(Math.max(p,0),1), 3);
+  const v3 = new THREE.Vector3();
+  let raf = 0, first = true, last = performance.now(); const clock = new THREE.Clock();
+  (function tick(){
+    const t = clock.getElapsedTime();
+    const now = performance.now(), dt = Math.min((now - last) / 16.67, 4); last = now;
+    if(!down){ vel += (base - vel) * Math.min(1, (t < 1.6 ? .02 : .03) * dt); rotY += vel * dt; if(mode === "single") rotX += (.12 - rotX) * Math.min(1, .04 * dt); }
+    holder.rotation.y = rotY;
+    if(mode === "single") holder.rotation.x = rotX;
+    badges.forEach(b => {
+      const k = ease((t - b.userData.delay) / .9);
+      if(mode === "ring"){
+        b.position.y = (reduce ? 0 : Math.sin(t*1.1 + b.userData.phase) * .035) - (1 - k) * .6;
+        b.rotation.y = -rotY + (reduce ? 0 : Math.sin(t*.7 + b.userData.phase) * .22);
+        const s = (b === hovered ? 1.14 : 1) * k;
+        b.scale.lerp(v3.set(s,s,s), k < 1 ? 1 : .15);
+        b.userData.shadow.material.opacity = k;
+      } else {
+        b.position.y = (reduce ? 0 : Math.sin(t*1.2) * .05) - (1 - k) * .5;
+        b.scale.setScalar(singleScale * (.6 + .4 * k));
+        if(t < .9 && !reduce) rotY += (1 - k) * .08 * dt;
+      }
+    });
+    updateCaption();
+    renderer.render(scene, camera);
+    if(first){ first = false; cvs.style.opacity = "1"; el.classList.remove("loading"); }
+    raf = requestAnimationFrame(tick);
+  })();
+
+  return () => {
+    cancelAnimationFrame(raf); ro.disconnect();
+    window.removeEventListener("pointerup", onUp);
+    scene.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); });
+    pmrem.dispose(); renderer.dispose(); cvs.remove();
+  };
+}
+let disposeStage = null, routeToken = 0;
+function preloadPhotos(entries, size){
+  const k = size || "full";
+  return Promise.all(entries.filter(e => e.item.photo).map(e => new Promise(res => {
+    const c = e.item._imgs ||= {};
+    if(c[k]){ e.item._img = c[k]; return res(); }
+    const im = new Image(); im.decoding = "async";
+    im.onload = () => { c[k] = im; e.item._img = im; res(); };
+    im.onerror = () => { console.warn("照片載入失敗", im.src); res(); };
+    im.src = photoAt(e.item, size);
+  })));
+}
+const totalOf = c => c.total ?? (c.items.some(i => !i.owned) ? c.items.length : null);
+async function stage(el, mode, entries, opts={}){
+  const token = routeToken;
+  el.classList.add("loading");
+  const size = mode === "single" ? "" : "md";
+  const [ok] = await Promise.all([loadThree(), preloadPhotos(entries, size),
+    Promise.race([document.fonts.load('500 20px "IBM Plex Mono"'), new Promise(r => setTimeout(r, 600))])]);
+  entries.forEach(e => { if(e.item._imgs) e.item._img = e.item._imgs[size || "full"]; });
+  if(token !== routeToken || !el.isConnected) return;
+  if(ok){
+    try{ disposeStage = mountStage(el, mode, entries, opts); return; }catch(e){ console.warn(e); }
+  }
+  el.classList.remove("loading");
+  el.innerHTML = `<div class="fallback">${entries.map(e => `<img src="${thumb(e.cat,e.item)}" alt="">`).join("")}</div>`;
+}
+
+// ======================= views =======================
+function topBar(extra=""){
+  const all = allOwned();
+  const cities = new Set(all.map(e => e.item.place)).size;
+  return `
+    <header class="top">
+      <a href="#/"><div class="title"><span class="who">J.Salt</span>Collection Cabinet</div><div class="mono title-sub">J.Salt 收藏櫃</div></a>
+      <div class="top-r"><div class="stats">
+        <div class="stat"><b>${all.length}</b><span class="mono">Pieces</span></div>
+        <div class="stat"><b>${CATEGORIES.length}</b><span class="mono">Series</span></div>
+        <div class="stat"><b>${cities}</b><span class="mono">Cities</span></div>
+      </div>
+        <button class="theme-btn" id="themeBtn" type="button"></button>
+      </div>
+    </header>${extra}`;
+}
+
+// ======================= 足跡方格地圖 =======================
+const PREF_TILES = [
+  ["北海道",11,0,2],["青森",12,2],["秋田",11,3],["岩手",12,3],["新潟",10,4],["山形",11,4],["宮城",12,4],
+  ["石川",8,5],["富山",9,5],["群馬",10,5],["栃木",11,5],["福島",12,5],
+  ["島根",3,6],["鳥取",4,6],["兵庫",5,6],["京都",6,6],["福井",7,6],["岐阜",8,6],["長野",9,6],["埼玉",10,6],["東京",11,6],["茨城",12,6],
+  ["佐賀",0,7],["福岡",1,7],["山口",2,7],["廣島",3,7],["岡山",4,7],["大阪",5,7],["奈良",6,7],["滋賀",7,7],["愛知",8,7],["山梨",9,7],["神奈川",10,7],["千葉",11,7],
+  ["長崎",0,8],["熊本",1,8],["大分",2,8],["愛媛",3,8],["香川",4,8],["和歌山",6,8],["三重",7,8],["靜岡",9,8],
+  ["鹿兒島",1,9],["宮崎",2,9],["高知",3,9],["德島",4,9],["沖繩",0,10],
+];
+const PLACE_ALIAS = {"静岡":"靜岡"};
+function footprint(){
+  const by = new Map();
+  CATEGORIES.forEach((c, ci) => owned(c).forEach(i => {
+    if(!i.place) return;
+    const k = PLACE_ALIAS[i.place] || i.place;
+    if(!by.has(k)) by.set(k, new Map());
+    const m = by.get(k); m.set(ci, (m.get(ci) || 0) + 1);
+  }));
+  const info = k => { const m = by.get(k); return m ? [...m].map(([ci, n]) => `${CATEGORIES[ci].short} ×${n}`).join("、") : "還沒有收藏"; };
+  const color = k => { const m = by.get(k); if(!m) return null; const [ci] = [...m].sort((a, b) => b[1] - a[1])[0]; return SERIES_COLORS[ci % SERIES_COLORS.length]; };
+  const prefs = new Set(PREF_TILES.map(t => t[0]));
+  const lit = PREF_TILES.filter(t => by.has(t[0])).length;
+  const abroad = [...by.keys()].filter(k => !prefs.has(k));
+  const tiles = PREF_TILES.map(([n, x, y, sp=1]) => { const c = color(n);
+    return `<button class="tile${c ? " on" : ""}" style="grid-column:${x+1} / span ${sp};grid-row:${y+1} / span ${sp};${c ? `background:${c}` : ""}" data-k="${esc(n)}" data-i="${esc(info(n))}" aria-label="${esc(n)}：${esc(info(n))}"></button>`; }).join("");
+  const chips = abroad.map(k => `<button class="abroad" data-k="${esc(k)}" data-i="${esc(info(k))}" style="--c:${color(k)}">${esc(k)}</button>`).join("");
+  return `
+    <div class="glass card foot">
+      <div class="card-h"><span class="mono">Footprint</span><span class="mono">足跡</span></div>
+      <div class="foot-stat"><b>${lit}</b><span>/ 47 都道府縣</span>${abroad.length ? `<em>＋海外 ${abroad.length}</em>` : ""}</div>
+      <div class="tiles">${tiles}</div>
+      ${chips ? `<div class="abroads">${chips}</div>` : ""}
+      <div class="foot-info mono" id="foot-info">滑過或點一下格子看是哪裡</div>
+    </div>`;
+}
+
+// 御朱印系列頁：統計
+function gStats(cat){
+  const o = owned(cat), names = [...new Set(o.map(i => i.name))];
+  const shrines = names.filter(n => !isTemple({name:n, temple:o.find(i => i.name === n).temple})).length;
+  const prefs = new Set(o.map(prefOf)).size;
+  return `<div class="gstats">
+    <div><b>${o.length}</b><span>枚</span></div>
+    <div><b>${names.length}</b><span>處社寺</span></div>
+    <div><b>${shrines}</b><span>神社</span></div>
+    <div><b>${names.length - shrines}</b><span>寺院</span></div>
+    <div><b>${prefs}</b><span>都道府縣</span></div>
+  </div>`;
+}
+
+// 地圖基礎資料載入
+const JP = {x: lng => (lng - 128) * 100, y: lat => (46 - lat) * 122};
+let jpGeo = null, jpLoading = null;
+const loadJP = () => jpGeo ? Promise.resolve(jpGeo) : (jpLoading ||= fetch("data/japan-pref.json").then(r => r.json()).then(g => jpGeo = g));
+
+// 1. 寶可夢中心系列頁：門市海報地圖
+const PIN_STORES = {
+  sapporo:{ll:[43.06747,141.34927], pref:"北海道"},
+  tohoku:{ll:[38.26194,140.88167], pref:"宮城県"},
+  kanazawa:{ll:[36.57915,136.64975], pref:"石川県"},
+  kyoto:{ll:[35.00375,135.75925], pref:"京都府"},
+  hiroshima:{ll:[34.39769,132.47611], pref:"広島県"},
+  fukuoka:{ll:[33.58900,130.41926], pref:"福岡県"},
+  kagawa:{ll:[34.34228,134.05006], pref:"香川県"},
+  osaka:{ll:[34.70340,135.49600], pref:"大阪府"},
+  "osaka-dx":{ll:[34.67280,135.50130], pref:"大阪府"},
+  nagoya:{ll:[35.16357,136.90807], pref:"愛知県"},
+  yokohama:{ll:[35.46350,139.62490], pref:"神奈川県"},
+  "tokyo-bay":{ll:[35.68530,139.98970], pref:"千葉県"},
+  "mega-tokyo":{ll:[35.72891,139.71932], pref:"東京都"},
+  "tokyo-dx":{ll:[35.68029,139.77427], pref:"東京都"},
+  skytree:{ll:[35.71034,139.81261], pref:"東京都"},
+  okinawa:{ll:[26.31550,127.79650], oki:true, pref:"沖縄県"},
+  taipei:{}, singapore:{}, bangkok:{},
+};
+const PIN_LAYOUT = {
+  desk:{vb:[-800, -300, 3170, 2780], B:300, fz:[54, 38], map:{s:1, x:0, y:0}, oki:{c:[150, 2050], w:300, h:260, k:2},
+    single:{kyoto:[540, 0, "v"], kanazawa:[870, 0, "v"], sapporo:[1200, 0, "v"], tohoku:[1900, 530, "h"],
+      fukuoka:[-300, 1514, "h"], okinawa:[-300, 2050, "oki"], hiroshima:[560, 2050, "v"], kagawa:[890, 2050, "v"], nagoya:[1220, 2050, "v"]},
+    box:[{label:"ASIA", items:["taipei", "singapore", "bangkok"], x:-780, y:-247, step:330},
+      {label:"OSAKA", items:["osaka", "osaka-dx"], x:-620, y:450, step:330, to:"osaka", path:b => [[b.x + b.w, b.y + b.h / 2], [480, b.y + b.h / 2], [480, "ty"]]},
+      {label:"TOKYO", items:["mega-tokyo", "tokyo-dx", "skytree", "tokyo-bay", "yokohama"], x:1520, y:950, step:330, cols:2, to:"tokyo-dx", path:b => [[b.x, "ty"]]}]},
+  mob:{vb:[0, 0, 1800, 3560], B:300, fz:[60, 40], pad:.15, map:{s:.62, x:329.2, y:495.2}, oki:{c:[460, 1950], w:280, h:260, k:2},
+    single:{kyoto:[840, 200, "v"], kanazawa:[1180, 200, "v"], sapporo:[1650, 640, "h"], tohoku:[1650, 1120, "h"],
+      hiroshima:[150, 960, "h"], fukuoka:[150, 1434, "h"], okinawa:[150, 1950, "oki"], kagawa:[820, 1950, "v"], nagoya:[1160, 1950, "v"]},
+    box:[{label:"OSAKA", items:["osaka", "osaka-dx"], x:20, y:40, step:255, to:"osaka", path:b => [[655, b.y + b.h], [655, "ty"]]},
+      {label:"TOKYO", items:["mega-tokyo", "tokyo-dx", "skytree", "tokyo-bay", "yokohama"], x:25, y:2330, step:340, to:"tokyo-dx", path:b => [[1340, b.y], [1340, "ty"]]},
+      {label:"ASIA", items:["taipei", "singapore", "bangkok"], x:25, y:2980, step:340, w:1750}]},
+};
+let pinCleanup = null;
+async function mountPinMap(cat){
+  const el = document.getElementById("pinmap"); if(!el) return;
+  const geo = await loadJP(); if(!document.body.contains(el)) return;
+  const items = new Map(cat.items.filter(i => PIN_STORES[i.slug]).map(i => [i.slug, i]));
+  const has = new Map(); items.forEach(i => { const p = PIN_STORES[i.slug].pref; if(p) has.set(p, (has.get(p) || false) || i.owned); });
+  const prefCls = k => "pref" + (has.has(k) ? (has.get(k) ? " own" : " shop") : "");
+  const f = n => n.toFixed(1);
+  function draw(){
+    const L = PIN_LAYOUT[innerWidth < 640 ? "mob" : "desk"], {B, fz, map:M, oki:O} = L, R = B / 2, LH = fz[0] * 1.25 + fz[1] * 1.35;
+    const P = (x, y) => [M.x + x * M.s, M.y + y * M.s];
+    const okiAt = ([lat, lng]) => [O.c[0] + (JP.x(lng) - JP.x(127.85)) * O.k, O.c[1] + 20 + (JP.y(lat) - JP.y(26.45)) * O.k];
+    const target = slug => { const S = PIN_STORES[slug]; return S.oki ? okiAt(S.ll) : P(JP.x(S.ll[1]), JP.y(S.ll[0])); };
+    const badge = (slug, x, y) => { const i = items.get(slug); if(!i) return "";
+      const lab = `<text x="${x}" y="${f(y + R + fz[0] * 1.15)}" class="pl-zh" style="font-size:${fz[0]}px">${esc(i.name)}</text><text x="${x}" y="${f(y + R + fz[0] * 1.15 + fz[1] * 1.3)}" class="pl-en" style="font-size:${fz[1]}px">${esc(i.en || "")}</text>`;
+      return i.owned
+        ? `<a href="#/${cat.slug}/${i.slug}" class="pl-b"><title>${esc(i.name)}</title><image href="${thumb(cat, i)}" x="${x - R}" y="${y - R}" width="${B}" height="${B}"/>${lab}</a>`
+        : `<g class="pl-b miss"><title>${esc(i.name)}（未收集）</title><circle cx="${x}" cy="${y}" r="${f(R * .8)}" class="pl-q"/><text x="${x}" y="${f(y + fz[0] * .35)}" class="pl-qt" style="font-size:${fz[0]}px">?</text>${lab}</g>`; };
+    const line = (pts, on) => `<polyline points="${pts.map(p => p.map(f).join(",")).join(" ")}" class="pl-l${on ? " on" : ""}"/><circle cx="${f(pts.at(-1)[0])}" cy="${f(pts.at(-1)[1])}" r="${f(B * .045)}" class="pl-d${on ? " on" : ""}"/>`;
+    let lines = "", marks = "", boxes = "", dots = "";
+    Object.entries(L.single).forEach(([slug, [x, y, r]]) => { const i = items.get(slug); if(!i) return;
+      const t = target(slug);
+      let pts;
+      if(r === "oki") r = "h";
+      if(r === "v"){ const down = t[1] > y; pts = [[x, down ? y + R + LH : y - R - 6], [x, t[1]], t]; }
+      else { const right = t[0] > x; pts = [[right ? x + R + 6 : x - R - 6, y], [t[0], y], t]; }
+      lines += line(pts, i.owned); marks += badge(slug, x, y); });
+    L.box.forEach(bx => { const n = bx.items.length, cols = bx.cols || n, rows = Math.ceil(n / cols), gap = B * .14, pad = B * (L.pad || .28);
+      const w = bx.w || (cols - 1) * bx.step + B + pad * 2, h = rows * (B + LH) + (rows - 1) * gap + pad * 1.9;
+      const b = {x:bx.x, y:bx.y, w, h}, x0 = bx.x + (w - (cols - 1) * bx.step) / 2, cy = bx.y + pad * 1.15 + R, on = bx.items.some(s => items.get(s)?.owned);
+      const tw = bx.label.length * fz[1] * .9 + fz[1] * 1.6;
+      boxes += `<rect x="${b.x}" y="${b.y}" width="${f(w)}" height="${f(h)}" rx="${f(B * .14)}" class="pl-box"/>
+        <rect x="${f(b.x + w / 2 - tw / 2)}" y="${f(b.y - fz[1] * .85)}" width="${f(tw)}" height="${f(fz[1] * 1.7)}" rx="${f(fz[1] * .85)}" class="pl-tab"/>
+        <text x="${f(b.x + w / 2)}" y="${f(b.y + fz[1] * .36)}" class="pl-tt" style="font-size:${fz[1]}px">${bx.label}</text>`;
+      bx.items.forEach((s, k) => { const c = k % cols, r = Math.floor(k / cols), inRow = Math.min(cols, n - r * cols);
+        marks += badge(s, x0 + (c + (cols - inRow) / 2) * bx.step, cy + r * (B + LH + gap)); });
+      if(bx.to){ const t = target(bx.to); lines += line([...bx.path(b).map(([x, y]) => [x, y === "ty" ? t[1] : y]), t], on);
+        bx.items.filter(s => s !== bx.to).forEach(s => { const [x, y] = target(s); dots += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(B * .035)}" class="pl-d${items.get(s)?.owned ? " on" : ""}"/>`; }); } });
+    const prefs = Object.entries(geo).filter(([k]) => k !== "沖縄県").map(([k, d]) => `<path d="${d}" data-p="${k}" class="${prefCls(k)}"/>`).join("");
+    const oki = `<rect x="${O.c[0] - O.w / 2}" y="${O.c[1] - O.h / 2}" width="${O.w}" height="${O.h}" rx="${f(B * .1)}" class="pl-inset"/>
+      <clipPath id="okc"><rect x="${O.c[0] - O.w / 2}" y="${O.c[1] - O.h / 2}" width="${O.w}" height="${O.h}" rx="${f(B * .1)}"/></clipPath>
+      <g clip-path="url(#okc)"><path d="${geo["沖縄県"] || ""}" class="${prefCls("沖縄県")}" transform="translate(${f(O.c[0] - JP.x(127.85) * O.k)} ${f(O.c[1] + 20 - JP.y(26.45) * O.k)}) scale(${O.k})"/></g>`;
+    el.querySelector(".pl-svg").setAttribute("viewBox", L.vb.join(" "));
+    el.querySelector(".pl-svg").innerHTML = `<g transform="translate(${M.x} ${M.y}) scale(${M.s})">${prefs}</g>${oki}${boxes}${lines}${dots}${marks}`;
+  }
+  el.innerHTML = `<div class="glass card pl-card"><div class="card-h"><span class="mono">Japan &amp; Asia Collection</span><span class="mono">${owned(cat).length} / ${totalOf(cat)}</span></div>
+    <svg class="pl-svg" role="img" aria-label="寶可夢中心徽章地圖"></svg></div>`;
+  draw();
+  const mq = matchMedia("(max-width:639px)"), on = () => draw();
+  mq.addEventListener("change", on);
+  if(pinCleanup) pinCleanup(); pinCleanup = () => mq.removeEventListener("change", on);
+}
+
+// ======================= 通用地點地圖（御翔印、百名城、ポケふた共用） =======================
+const spotCleanup = {};
+async function mountSpotMap(cat, O){
+  const el = document.getElementById(O.id); if(!el) return;
+  const geo = await loadJP(); if(!document.body.contains(el)) return;
+  const color = SERIES_COLORS[CATEGORIES.indexOf(cat) % SERIES_COLORS.length];
+  const LL = O.LL, ports = cat.items.filter(i => !i.extra && LL[i.slug]);
+  const shots = cat.items.filter(i => i.owned && LL[i.slug] && (i.photo || O.allowGenerated));
+  const f = n => +n.toFixed(1);
+  function draw(){
+    const mob = innerWidth < 640, S = O.S(mob), IN = O.IN || {x:-1e5, y:-1e5, k:1, lng0:0, lat0:0, lng1:0, lat1:0};
+    const IW = (IN.lng1 - IN.lng0) * 100 * IN.k, IH = (IN.lat0 - IN.lat1) * 122 * IN.k;
+    const at = i => { const [lat, lng] = LL[i.slug];
+      return O.isles?.has(i.slug) ? [IN.x + (lng - IN.lng0) * 100 * IN.k, IN.y + (IN.lat0 - lat) * 122 * IN.k] : [JP.x(lng), JP.y(lat)]; };
+    const inset = [IN.x, IN.y, IN.x + IW, IN.y + IH];
+    const vx = -150, vy = -150, vw = 2200, vh = 2400, G = 10, gw = vw / G, gh = vh / G;
+    const cv = document.createElement("canvas"); cv.width = gw; cv.height = gh; const cx = cv.getContext("2d");
+    cx.setTransform(1 / G, 0, 0, 1 / G, -vx / G, -vy / G); Object.entries(geo).forEach(([k, d]) => { if(k !== "沖縄県") cx.fill(new Path2D(d)); });
+    const px = cx.getImageData(0, 0, gw, gh).data;
+    const landIn = r => { let n = 0; for(let y = Math.max(0, Math.floor((r[1] - vy) / G)); y < Math.min(gh, Math.ceil((r[3] - vy) / G)); y++) for(let x = Math.max(0, Math.floor((r[0] - vx) / G)); x < Math.min(gw, Math.ceil((r[2] - vx) / G)); x++) if(px[(y * gw + x) * 4 + 3] > 60) n++; return n; };
+    const hit = (a, b, m = 0) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+    const P = ports.map(i => ({i, p:at(i), p0:at(i)}));
+    if(O.spread) for(let it = 0; it < 200; it++) for(let a = 0; a < P.length; a++) for(let b = a + 1; b < P.length; b++){
+      const u = P[a].p, v = P[b].p, dx = v[0] - u[0], dy = v[1] - u[1], d = Math.hypot(dx, dy) || .01, need = S.r * 2.6;
+      if(d < need){ const m = (need - d) / 2; P[a].p = [u[0] - dx / d * m, u[1] - dy / d * m]; P[b].p = [v[0] + dx / d * m, v[1] + dy / d * m]; } }
+    const posOf = new Map(P.map(q => [q.i.slug, q.p])), at2 = i => posOf.get(i.slug) || at(i);
+    const H = S.w / O.ratio, LH = S.fz * 1.25, gapI = S.w * .3, placed = [];
+    const grp = new Map(); shots.forEach(i => { const k = LL[i.slug].join(); if(!grp.has(k)) grp.set(k, []); grp.get(k).push(i); });
+    const order = [...grp.values()].map(g => ({g, i:g[0], p:at2(g[0]), W:g.length * S.w + (g.length - 1) * gapI}))
+      .map(o => ({...o, crowd:shots.filter(x => Math.hypot(at(x)[0] - o.p[0], at(x)[1] - o.p[1]) < 300).length})).sort((a, b) => b.crowd - a.crowd || b.W - a.W);
+    const segX = (a, b, c, d) => { const cr = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0; };
+    order.forEach(o => { let best = null;
+      for(const d of [S.w * 1.5, S.w * 2.3, S.w * 3.1]) for(let a = 0; a < 16; a++){
+        const t = a / 16 * Math.PI * 2, cxp = o.p[0] + Math.cos(t) * (d + (o.W - S.w) / 2), cyp = o.p[1] + Math.sin(t) * d;
+        const r = [cxp - o.W / 2, cyp - H / 2, cxp + o.W / 2, cyp + H / 2 + LH];
+        let sc = landIn(r) * 3 + d * .1;
+        placed.forEach(q => { if(segX([cxp, cyp], o.p, [q.x, q.y], q.p)) sc += 5e3; });
+        if(hit(r, inset, 20)) sc += 1e5;
+        placed.forEach(q => { if(hit(r, q.r, 24)) sc += 1e5; });
+        P.forEach(q => { if(q.p[0] > r[0] && q.p[0] < r[2] && q.p[1] > r[1] && q.p[1] < r[3]) sc += O.dotCost ?? 40; });
+        if(r[0] < vx || r[1] < vy || r[2] > vx + vw || r[3] > vy + vh) sc += 1e5;
+        if(!best || sc < best.sc) best = {sc, x:cxp, y:cyp, r}; }
+      placed.push({...o, ...best}); });
+    const labels = [];
+    if(S.cfz) P.filter(q => !q.i.owned).forEach(q => { const w = S.cfz * 1.9, h = S.cfz;
+      for(const [dx, dy] of [[S.r + 6, -h / 2], [-S.r - 6 - w, -h / 2], [-w / 2, -S.r - 6 - h], [-w / 2, S.r + 6]]){
+        const r = [q.p[0] + dx, q.p[1] + dy, q.p[0] + dx + w, q.p[1] + dy + h];
+        if(placed.some(c => hit(r, c.r, 4)) || labels.some(l => hit(r, l.r, 3)) || P.some(o => o !== q && o.p[0] > r[0] - S.r && o.p[0] < r[2] + S.r && o.p[1] > r[1] - S.r && o.p[1] < r[3] + S.r)) continue;
+        labels.push({q, r}); break; } });
+    const all = [...placed.map(c => c.r), ...(O.IN ? [inset] : []), [JP.x(O.box[0]), JP.y(O.box[1]), JP.x(O.box[2]), JP.y(O.box[3])]];
+    const e = all.reduce((m, r) => [Math.min(m[0], r[0]), Math.min(m[1], r[1]), Math.max(m[2], r[2]), Math.max(m[3], r[3])], [1e9, 1e9, -1e9, -1e9]);
+    const vb = [e[0] - 30, e[1] - 40, e[2] - e[0] + 60, e[3] - e[1] + 70];
+    const prefs = Object.entries(geo).filter(([k]) => k !== "沖縄県").map(([, d]) => `<path d="${d}" class="pref"/>`).join("");
+    const cid = O.id + "-clip";
+    const insetMap = !O.IN ? "" : `<rect x="${IN.x}" y="${IN.y}" width="${f(IW)}" height="${f(IH)}" rx="16" class="pl-inset"/>
+      <clipPath id="${cid}"><rect x="${IN.x}" y="${IN.y}" width="${f(IW)}" height="${f(IH)}" rx="16"/></clipPath>
+      <g clip-path="url(#${cid})"><g transform="translate(${f(IN.x - (IN.lng0 - 128) * 100 * IN.k)} ${f(IN.y - (46 - IN.lat0) * 122 * IN.k)}) scale(${IN.k})">${IN.prefs.map(k => geo[k] ? `<path d="${geo[k]}" class="pref" style="stroke-width:${f(2.5 / IN.k)}"/>` : "").join("")}</g></g>
+      <text x="${IN.x + 18}" y="${IN.y + 40}" class="jm-cap">${IN.label}</text>`;
+    let lines = "", dots = "", labs = "", cards = "";
+    placed.forEach(c => { const [tx, ty] = c.p, d = Math.hypot(c.x - tx, c.y - ty), ex = c.x + (tx - c.x) / d * S.w * .3, ey = c.y + (ty - c.y) / d * S.w * .3;
+      lines += `<line x1="${f(ex)}" y1="${f(ey)}" x2="${f(tx)}" y2="${f(ty)}" class="jm-l"/>`;
+      c.g.forEach((i, k) => { const ix = c.x - c.W / 2 + k * (S.w + gapI) + S.w / 2, [b, sm] = O.cap(i);
+        cards += `<a href="#/${cat.slug}/${i.slug}" class="jm-c" data-slug="${i.slug}"><title>${esc(i.name)}</title>
+          <image href="${thumb(cat, i)}" x="${f(ix - S.w / 2)}" y="${f(c.y - H / 2)}" width="${S.w}" height="${f(H)}" preserveAspectRatio="xMidYMid meet"/>
+          <text x="${f(ix)}" y="${f(c.y + H / 2 + S.fz * 1.05)}" style="font-size:${S.fz}px"><tspan class="jm-code">${esc(b)}</tspan><tspan class="jm-no" dx="${f(S.fz * .3)}">${esc(sm)}</tspan></text></a>`; }); });
+    P.forEach(q => { const [x, y] = q.p, o = q.i.owned;
+      if(Math.hypot(x - q.p0[0], y - q.p0[1]) > S.r * .5) lines += `<line x1="${f(q.p0[0])}" y1="${f(q.p0[1])}" x2="${f(x)}" y2="${f(y)}" class="jm-l2"/><circle cx="${f(q.p0[0])}" cy="${f(q.p0[1])}" r="${f(S.r * .3)}" class="jm-true"/>`;
+      dots += `<circle cx="${f(x)}" cy="${f(y)}" r="${o ? S.r * 1.25 : S.r}" class="jm-d${o ? " on" : ""}" data-slug="${q.i.slug}"><title>${esc(O.tip(q.i))}${o ? "" : "（未收集）"}</title></circle>`; });
+    labels.forEach(l => { labs += `<text x="${f(l.r[0])}" y="${f(l.r[3] - S.cfz * .12)}" class="jm-t" style="font-size:${S.cfz}px">${esc(O.code(l.q.i))}</text>`; });
+    const svg = el.querySelector(".jm-svg");
+    svg.setAttribute("viewBox", vb.map(f).join(" "));
+    svg.innerHTML = `${prefs}${insetMap}${lines}${dots}${labs}${cards}`;
+  }
+  const have = ports.filter(i => i.owned).length;
+  el.innerHTML = `<div class="glass card jm-card" style="--c:${color}">
+    <div class="jm-map"><div class="card-h"><span class="mono">${O.title(ports.length)}</span><span class="mono">${have} / ${totalOf(cat) ?? ports.length}</span></div>
+      <svg class="jm-svg" role="img" aria-label="${O.aria}"></svg>
+      <div class="jm-info mono">${O.hint}</div></div>
+    <div class="jm-side">${O.side({cat, ports})}</div></div>`;
+  draw();
+  const info = el.querySelector(".jm-info");
+  const show = slug => { const i = cat.items.find(x => x.slug === slug); if(!i) return;
+    el.querySelectorAll(".sel").forEach(x => x.classList.remove("sel")); el.querySelectorAll(`[data-slug="${slug}"]`).forEach(x => x.classList.add("sel"));
+    info.innerHTML = `${O.info(i)} · ${i.owned ? `<a href="#/${cat.slug}/${i.slug}">已收集 →</a>` : "未收集"}`; };
+  el.addEventListener("click", e => { const t = e.target.closest(".jm-d, .jm-seats [data-slug], .jm-rows [data-slug]"); if(t) show(t.dataset.slug); });
+  el.addEventListener("mouseover", e => { const t = e.target.closest(".jm-d, .jm-seats [data-slug], .jm-rows [data-slug]"); if(t) show(t.dataset.slug); });
+  const mq = matchMedia("(max-width:639px)"), on = () => draw();
+  mq.addEventListener("change", on);
+  if(spotCleanup[O.id]) spotCleanup[O.id](); spotCleanup[O.id] = () => mq.removeEventListener("change", on);
+}
+const spotSeat = (cat, i, label, tip) => i.owned ? `<a class="on" href="#/${cat.slug}/${i.slug}" data-slug="${i.slug}" title="${esc(tip)}">${esc(label)}</a>` : `<i data-slug="${i.slug}" title="${esc(tip)}（未收集）">${esc(label)}</i>`;
+
+// 2. ポケふた地圖設定（新增：標出各人孔蓋位置＋右側依地區統計收集數量）
+const POKEFUTA_LL = {
+  "pf-ibusuki-eevee":[31.2367,130.6435],
+  "pf-ueno-tyrantrum":[35.7163,139.7765],
+  "pf-kyoto-hooh":[35.0125,135.7825],
+  "pf-osaka-pikachu":[34.6685,135.6255],
+  "pf-sapporo-vulpix":[43.0621,141.3544],
+  "pf-sendai-lapras":[38.2601,140.8824],
+  "pf-kagawa-slowpoke":[34.3428,134.0466],
+  "pf-tottori-sandshrew":[35.5011,134.2351],
+};
+const POKEFUTA_REGIONS = [
+  ["北海道・東北", ["北海道","青森","岩手","宮城","秋田","山形","福島"]],
+  ["關東", ["東京","神奈川","埼玉","千葉","茨城","栃木","群馬"]],
+  ["中部", ["新潟","富山","石川","福井","山梨","長野","岐阜","靜岡","愛知"]],
+  ["近畿", ["大阪","京都","兵庫","奈良","滋賀","和歌山","三重"]],
+  ["中國・四國", ["鳥取","島根","岡山","廣島","山口","德島","香川","愛媛","高知"]],
+  ["九州・沖繩", ["福岡","佐賀","長崎","熊本","大分","宮崎","鹿兒島","沖繩"]],
+];
+const mountPokefutaMap = cat => mountSpotMap(cat, {
+  id:"pokefutamap", LL:POKEFUTA_LL, ratio:1, box:[129.5, 45.6, 145.9, 30.2], allowGenerated:true, dotCost:16,
+  IN:{x:900, y:1640, k:3.2, lng0:127.55, lat0:26.8, lng1:128.0, lat1:26.15, label:"沖繩", prefs:["沖縄県"]},
+  S:mob => mob ? {w:170, fz:30, r:11, cfz:0} : {w:106, fz:20, r:8, cfz:0},
+  code:i => i.place, cap:i => [i.name.split("・")[1] || i.name, i.place], tip:i => `${i.name}（${i.place}）`,
+  info:i => `<b>${esc(i.name)}</b> · ${esc(i.place)}`,
+  title:n => `Poké Lid Map · 已登錄 ${n} 處`, aria:"ポケふた人孔蓋地圖", hint:"點地圖圓點或右側地區查看人孔蓋位置與數量",
+  side:({cat, ports}) => `<div class="mono jm-side-h">By Region · 區域數量</div>
+    ${POKEFUTA_REGIONS.map(([name, prefs]) => {
+      const list = ports.filter(i => prefs.includes(prefOf(i)));
+      if(!list.length) return "";
+      return `<div class="jm-r"><div class="jm-rh"><b>${name}</b><span class="mono">${list.filter(i => i.owned).length} / ${list.length} 枚</span></div>
+        <div class="jm-rows">${list.map(i => {
+          const inner = `<span>${esc(i.name)}</span><small>${esc(i.place)}</small>`;
+          return i.owned ? `<a href="#/${cat.slug}/${i.slug}" class="hm-row on" data-slug="${i.slug}">${inner}</a>` : `<div class="hm-row" data-slug="${i.slug}">${inner}</div>`;
+        }).join("")}</div></div>`;
+    }).join("")}
+    <div class="jm-legend mono"><i class="on"></i>已收集　<i></i>待巡禮</div>`,
+});
+
+// 4. 御翔印地圖設定
+const JAL_LL = {
+  hnd:[35.549,139.780], itm:[34.785,135.438], msj:[40.703,141.368], kmi:[31.877,131.449], sdj:[38.140,140.917], kij:[37.956,139.121],
+  kkx:[28.321,129.928], kcz:[33.546,133.669], myj:[33.827,132.700], hkd:[41.770,140.822], kuh:[43.041,144.193], okd:[43.117,141.381],
+  kmq:[36.395,136.407], tkn:[27.836,128.881], ris:[45.242,141.186], tks:[34.133,134.607], kum:[30.386,130.659], hna:[39.429,141.135],
+  akj:[43.671,142.448], izumo:[35.413,132.890], ubj:[33.930,131.279], oke:[27.432,128.706], oit:[33.479,131.737], fukuoka:[33.586,130.451],
+  koj:[31.803,130.719], oka:[26.196,127.646], kmj:[32.837,130.855], oir:[42.072,139.433], mmy:[24.783,125.295], ogn:[24.467,122.978],
+  ngs:[32.917,129.914], rnj:[27.044,128.402], ueo:[26.364,126.714], narita:[35.765,140.386], ktd:[25.945,131.327], obo:[42.733,143.217],
+  axt:[39.616,140.219], mmb:[43.881,144.164], aoj:[40.735,140.691], okayama:[34.757,133.855], asj:[28.431,129.713], "new-chitose":[42.775,141.692],
+  tak:[34.214,134.016], hij:[34.436,132.919], tjh:[35.513,134.787], kansai:[34.427,135.244], "kix-kouko":[34.427,135.244], shm:[33.662,135.364],
+  mmd:[25.846,131.263], tra:[24.654,124.675], ngo:[34.858,136.805], kkj:[33.846,131.035], tne:[30.605,130.991], oki:[36.181,133.325],
+  isg:[24.397,124.245], gaj:[38.412,140.371], shb:[43.578,144.960],
+};
+const JAL_ISLES = new Set(["kkx","tkn","oke","rnj","asj","oka","ueo","mmy","tra","isg","ogn","ktd","mmd"]);
+const JAL_REGIONS = [
+  ["北海道", ["北海道"]], ["東北", ["青森","岩手","宮城","秋田","山形"]], ["關東", ["東京","千葉"]], ["中部", ["新潟","石川","愛知"]],
+  ["近畿", ["大阪","兵庫","和歌山"]], ["中國", ["島根","山口","岡山","廣島"]], ["四國", ["高知","愛媛","德島","香川"]],
+  ["九州", ["福岡","長崎","熊本","大分","宮崎","鹿兒島"]], ["薩南諸島", []], ["沖繩", ["沖繩"]],
+];
+const JAL_SATSUNAN = new Set(["tne","kum","asj","kkx","tkn","oke","rnj"]);
+const jalRegion = i => JAL_SATSUNAN.has(i.slug) ? "薩南諸島" : (JAL_REGIONS.find(([, ps]) => ps.includes(i.place)) || ["其他"])[0];
+const jalTip = i => `${i.no ? `第${i.no}番 ` : ""}${i.name} ${i.en}`;
+const mountJalMap = cat => mountSpotMap(cat, {
+  id:"jalmap", LL:JAL_LL, isles:JAL_ISLES, ratio:.69, box:[129.5, 45.6, 145.9, 30.2],
+  IN:{x:720, y:1760, k:.72, lng0:122.7, lat0:28.8, lng1:131.6, lat1:24.1, label:"南西諸島", prefs:["沖縄県", "鹿児島県"]},
+  S:mob => mob ? {w:190, fz:34, r:13, cfz:0} : {w:118, fz:24, r:9, cfz:21},
+  code:i => i.en, cap:i => [i.en, i.extra ? "Special" : `第${i.no}番`], tip:jalTip,
+  info:i => `${i.no ? `第${i.no}番 · ` : ""}<b>${esc(i.name)}</b> ${esc(i.en)}`,
+  title:n => `Airport Map · 已登錄 ${n} 機場`, aria:"JAL 御翔印機場地圖", hint:"點機場看是哪一個",
+  side:({cat, ports}) => `<div class="mono jm-side-h">By Region · 區域</div>
+    ${JAL_REGIONS.map(([name]) => { const list = ports.filter(i => jalRegion(i) === name).sort((a, b) => (a.no || 99) - (b.no || 99));
+      if(!list.length) return "";
+      return `<div class="jm-r"><div class="jm-rh"><b>${name}</b><span class="mono">${list.filter(i => i.owned).length} / ${list.length}</span></div>
+        <div class="jm-seats">${list.map(i => spotSeat(cat, i, i.en, jalTip(i))).join("")}</div></div>`; }).join("")}
+    <div class="jm-legend mono"><i class="on"></i>已收集　<i></i>未收集</div>`,
+});
+
+// 5. 百名城地圖設定
+const CASTLE_LL = {
+  c001:[43.3886,145.7825], c002:[41.7969,140.7569], c003:[41.4298,140.1084], c004:[40.6080,140.4638], c005:[40.5062,141.4596], c006:[39.6999,141.1501],
+  c007:[38.3067,140.9883], c008:[38.2525,140.8562], c009:[39.7235,140.1232], c010:[38.2556,140.3281], c011:[37.5996,140.4280], c012:[37.4878,139.9297],
+  c013:[37.1326,140.2136], c014:[36.3728,140.4783], c015:[36.3375,139.4522], c016:[36.4049,138.9510], c017:[36.3178,139.3775], c018:[36.1092,139.1960],
+  c019:[35.9245,139.4915], c020:[35.7220,140.2167], c021:[35.6883,139.7544], c022:[35.6530,139.2522], c023:[35.2508,139.1536], c024:[35.6870,138.5770],
+  c025:[35.6653,138.5713], c026:[36.5660,138.1960], c027:[36.4041,138.2440], c028:[36.3273,138.4172], c029:[36.2389,137.9692], c030:[35.8332,138.0625],
+  c031:[37.9555,139.3254], c032:[37.1471,138.2056], c033:[36.7492,137.0206], c034:[37.0089,136.9841], c035:[36.5643,136.6592], c036:[36.1523,136.2721],
+  c037:[35.9995,136.2960], c038:[35.3603,137.4513], c039:[35.4339,136.7822], c040:[35.1564,138.9920], c041:[34.9792,138.3833], c042:[34.7754,138.0147],
+  c043:[35.3883,136.9392], c044:[35.1856,136.8986], c045:[34.9564,137.1589], c046:[34.9228,137.5598], c047:[34.7701,136.1272], c048:[34.5781,136.5278],
+  c049:[35.4592,136.2769], c050:[35.2764,136.2517], c051:[35.1560,136.1394], c052:[35.1460,136.1578], c053:[35.0142,135.7475], c054:[34.6872,135.5258],
+  c055:[34.4172,135.6512], c056:[35.3005,134.8290], c057:[35.0732,135.2177], c058:[34.6525,134.9917], c059:[34.8394,134.6936], c060:[34.7457,134.3890],
+  c061:[34.4294,135.8268], c062:[34.2276,135.1720], c063:[35.5074,134.2400], c064:[35.4750,133.0506], c065:[35.3610,133.1849], c066:[34.4611,131.7638],
+  c067:[35.0628,134.0050], c068:[34.8091,133.6223], c069:[34.7277,133.7678], c070:[34.6653,133.9361], c071:[34.4910,133.3611], c072:[34.6743,132.7096],
+  c073:[34.4027,132.4590], c074:[34.1753,132.1742], c075:[34.4176,131.3825], c076:[34.0752,134.5553], c077:[34.3504,134.0520], c078:[34.2862,133.8002],
+  c079:[34.0633,133.0068], c080:[33.8486,132.7870], c081:[33.8455,132.7657], c082:[33.5094,132.5410], c083:[33.2195,132.5650], c084:[33.5611,133.5314],
+  c085:[33.5844,130.3831], c086:[33.5386,130.5070], c087:[33.5303,129.8693], c088:[33.3250,130.3840], c089:[33.2457,130.3022], c090:[33.3687,129.5575],
+  c091:[32.7892,130.3672], c092:[32.8061,130.7060], c093:[32.2111,130.7665], c094:[33.2401,131.6114], c095:[32.9692,131.4081], c096:[31.6291,131.3500],
+  c097:[31.5985,130.5546], c098:[26.6908,127.9303], c099:[26.2839,127.8014], c100:[26.2170,127.7195], c141:[35.7533,136.9614],
+};
+const CASTLE_ISLES = new Set(["c098", "c099", "c100", "c199", "c200"]);
+const castleTip = i => `No.${i.no} ${i.name}`;
+const mountCastleMap = cat => mountSpotMap(cat, {
+  id:"castlemap", LL:CASTLE_LL, isles:CASTLE_ISLES, ratio:1 / 1.12, box:[128.6, 45.6, 145.9, 31.0], dotCost:8,
+  IN:{x:900, y:1640, k:3.2, lng0:127.55, lat0:26.8, lng1:128.0, lat1:26.15, label:"沖繩", prefs:["沖縄県"]},
+  S:mob => mob ? {w:170, fz:32, r:9, cfz:0} : {w:108, fz:22, r:6.5, cfz:0},
+  code:i => String(i.no), cap:i => [i.name, `No.${i.no}`], tip:castleTip,
+  info:i => `No.${i.no} · <b>${esc(i.name)}</b> · ${esc(i.place)}`,
+  title:n => `Castle Map · 已登錄 ${n} 城`, aria:"日本百名城地圖", hint:"點城看是哪一座",
+  side:({cat, ports}) => `<div class="mono jm-side-h">Stamp Book · 番號</div>
+    ${[["日本100名城", 1, 100], ["續日本100名城", 101, 200]].map(([name, a, b]) => {
+      const list = ports.filter(i => i.no >= a && i.no <= b).sort((x, y) => x.no - y.no);
+      if(!list.length) return "";
+      return `<div class="jm-r"><div class="jm-rh"><b>${name}</b><span class="mono">${list.filter(i => i.owned).length} / ${list.length}</span></div>
+        <div class="jm-seats jm-grid10">${list.map(i => spotSeat(cat, i, String(i.no), castleTip(i))).join("")}</div></div>`;
+    }).join("")}
+    <div class="jm-legend mono"><i class="on"></i>已登城　<i></i>未登城</div>`,
+});
+
+function donut(parts, size=84, stroke=9, center=""){
+  const r = (size - stroke)/2, C = 2*Math.PI*r, total = parts.reduce((s,p) => s+p.v, 0) || 1;
+  let off = 0;
+  const segs = parts.map(p => { const len = p.v/total*C; const s = `<circle r="${r}" cx="${size/2}" cy="${size/2}" fill="none" stroke="${p.c}" stroke-width="${stroke}" stroke-dasharray="${Math.max(len-2,0)} ${C}" stroke-dashoffset="${-off}" stroke-linecap="round"/>`; off += len; return s; }).join("");
+  return `<div class="donut" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}"><circle r="${r}" cx="${size/2}" cy="${size/2}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>${segs}</svg><div class="c">${center}</div></div>`;
+}
+const shuffle = a => { a = [...a]; for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function featured(n){
+  const lists = shuffle(CATEGORIES.map(c => shuffle(owned(c).map(i => ({cat:c, item:i})))));
+  const out = [];
+  for(let k = 0; out.length < n && lists.some(l => l.length > k); k++) lists.forEach(l => { if(l[k] && out.length < n) out.push(l[k]); });
+  return out;
+}
+let listFilter = "all";
+function renderHome(){
+  const all = allOwned();
+  const parts = CATEGORIES.map((c,i) => ({c:SERIES_COLORS[i % SERIES_COLORS.length], v:owned(c).length, name:c.short, slug:c.slug}));
+  // 有固定總數的系列進入總進度百分比；無上限系列（御朱印、觀光列車）在下方以獨立卡片呈現
+  const prog = CATEGORIES.map((c,i) => ({cat:c, color:SERIES_COLORS[i % SERIES_COLORS.length], have:counted(c).length, total:totalOf(c)})).filter(x => x.total);
+  const unlim = CATEGORIES.map((c,i) => ({cat:c, color:SERIES_COLORS[i % SERIES_COLORS.length]})).filter(x => !totalOf(x.cat));
+  const sumHave = prog.reduce((s,x) => s + x.have, 0), sumTotal = prog.reduce((s,x) => s + (x.total || 0), 0);
+  const pct = sumTotal ? Math.round(sumHave / sumTotal * 100) : 0;
+
+  app.innerHTML = topBar() + `
+    <section class="hero">
+      <div class="stage" id="stage"></div>
+      <div class="tip glass" id="tip"></div>
+      <aside class="panel-l">
+        <div class="glass card">
+          <div class="card-h"><span class="mono">Series</span><span class="mono">Distribution</span></div>
+          <div class="donut-row">
+            ${donut(parts, 84, 9, `<div><b>${all.length}</b><br><span>PIECES</span></div>`)}
+            <ul class="legend">${parts.map(p => `<li><a href="#/${p.slug}"><i style="background:${p.c}"></i>${esc(p.name)}<em>${p.v}</em></a></li>`).join("")}</ul>
+          </div>
+        </div>
+        ${footprint()}
+      </aside>
+      <aside class="panel-r">
+        <div class="glass card prog">
+          <div class="card-h"><span class="mono">Progress</span><span class="mono">收集進度</span></div>
+          <div class="prog-total">
+            <b>${sumHave}</b><span>/ ${sumTotal || "—"}</span><em>${pct}%</em>
+          </div>
+          <div class="pbar prog-all"><i style="width:${pct}%"></i></div>
+          <ul class="prog-list">
+            ${prog.map(x => `<li><a href="#/${x.cat.slug}">
+              ${donut([{c:x.color, v:x.have},{c:"transparent", v:x.total - x.have}], 38, 4, `<b>${Math.round(x.have / x.total * 100)}%</b>`)}
+              <div class="prog-body">
+                <div class="prog-row"><span>${esc(x.cat.short)}</span><em>${x.have}<small> / ${x.total}</small></em></div>
+                <div class="prog-sub mono">還差 ${x.total - x.have} 件</div>
+              </div>
+            </a></li>`).join("")}
+          </ul>
+        </div>
+        ${unlim.map(x => { const o = owned(x.cat), last = o[0]; return `<a class="glass card gs-card" href="#/${x.cat.slug}">
+          <div class="card-h"><span class="mono">${esc(x.cat.code)}</span><span class="mono">${esc(x.cat.short)}</span></div>
+          <div class="gs-num"><i style="background:${x.color}"></i><b>${o.length}</b><span>${x.cat.grouped ? "枚" : "張"}</span><em>${x.cat.grouped ? `${placesOf(x.cat)} 處社寺` : esc(x.cat.trip || "不設上限")}</em></div>
+          ${last ? `<div class="prog-sub mono">最近 ${(last.date || "").replaceAll("-","/")} · ${esc(last.name)}</div>` : ""}
+        </a>`; }).join("")}
+      </aside>
+      <div class="caption" id="caption" aria-live="polite"></div>
+      <div class="hint mono">Drag to rotate · Click a piece to open</div>
+    </section>
+
+    <div class="section-h"><span class="mono">Series · 系列</span><span class="mono">${CATEGORIES.length} shelves</span></div>
+    <section class="series">
+      ${CATEGORIES.map(c => { const o = owned(c), n = counted(c).length, tot = totalOf(c); return `
+        <a class="glass s-card" href="#/${c.slug}">
+          <div class="s-thumbs">${o.slice(0,4).map(i => `<img src="${thumb(c,i)}" alt="">`).join("")}</div>
+          <h3>${esc(c.name)}</h3>
+          <div class="s-meta"><span class="mono">${esc(c.code)}</span><span><b>${n}</b><span class="mono">${tot ? ` / ${tot}` : (c.grouped ? " 枚" : " 張")}</span></span></div>
+          ${tot ? `<div class="pbar"><i style="width:${n/tot*100}%"></i></div>` : `<div class="mono" style="margin-top:10px">${c.trip ? esc(c.trip) : "不設上限"}</div>`}
+        </a>`; }).join("")}
+    </section>
+
+    <div class="section-h"><span class="mono">Collection · 全部收藏</span><span class="mono" id="list-count"></span></div>
+    <section class="glass collection">
+      <div class="chips" role="group" aria-label="篩選系列">
+        <button class="chip" data-f="all" aria-pressed="${listFilter==="all"}">All</button>
+        ${CATEGORIES.map(c => `<button class="chip" data-f="${c.slug}" aria-pressed="${listFilter===c.slug}">${esc(c.short)}</button>`).join("")}
+      </div>
+      <div class="list" id="list"></div>
+    </section>`;
+
+  const drawList = () => {
+    const rows = all.filter(e => listFilter === "all" || e.cat.slug === listFilter);
+    document.getElementById("list-count").textContent = `${rows.length} pieces`;
+    document.getElementById("list").innerHTML = rows.map(e => `
+      <a class="row" href="#/${e.cat.slug}/${e.item.slug}">
+        <img src="${thumb(e.cat,e.item)}" alt="">
+        <div><b>${esc(e.item.name)}</b><div class="mono">${[e.item.extra ? "Special" : e.item.no ? `No.${String(e.item.no).padStart(3,"0")}` : "", e.item.place !== e.item.name ? esc(e.item.place) : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div><div class="mono">${esc(e.cat.short)}</div></div>
+      </a>`).join("");
+  };
+  drawList();
+  const fi = document.getElementById("foot-info");
+  app.querySelectorAll(".tile,.abroad").forEach(t => {
+    const show = () => { fi.textContent = `${t.dataset.k} · ${t.dataset.i}`; app.querySelectorAll(".tile.sel,.abroad.sel").forEach(x => x.classList.remove("sel")); t.classList.add("sel"); };
+    t.onmouseenter = show; t.onfocus = show; t.onclick = show;
+  });
+  app.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    listFilter = b.dataset.f; app.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b)); drawList();
+  });
+  stage(document.getElementById("stage"), "ring", featured(8), {spacing:1.9, zoom:1.22, tip:document.getElementById("tip"), caption:document.getElementById("caption")});
+}
+
+let pieceFilter = "all";
+function seriesNav(cat){
+  return `<nav class="series-nav" aria-label="切換系列">${CATEGORIES.map((c, i) =>
+    `<a href="#/${c.slug}"${c === cat ? ' aria-current="page"' : ""}><i style="background:${SERIES_COLORS[i % SERIES_COLORS.length]}"></i>${esc(c.short)}</a>`).join("")}</nav>`;
+}
+function renderCategory(cat){
+  const o = owned(cat), oc = counted(cat), total = totalOf(cat);
+  const hasMap = ["pinmap","pokefutamap","castlemap","jalmap"].includes(cat.layout);
+  app.innerHTML = topBar(`<div class="crumbs mono"><a href="#/">Cabinet</a> / ${esc(cat.code)}</div>`) + seriesNav(cat) + `
+    <div class="cat-head">
+      <div><span class="mono">Series ${String(CATEGORIES.indexOf(cat)+1).padStart(2,"0")}</span><h1>${esc(cat.name)}</h1><p>${esc(cat.desc)}</p></div>
+      ${cat.grouped ? `<div class="glass card ring-stat gstat-head">${gStats(cat)}</div>` : `<div class="ring-stat glass card">
+        ${total ? `${donut([{c:"var(--teal)", v:oc.length},{c:"transparent", v:total-oc.length}], 70, 7, `<b style="font-size:18px">${Math.round(oc.length/total*100)}%</b>`)}
+        <div><div class="stat"><b>${oc.length}<small style="color:var(--faint);font-size:inherit"> / ${total}</small></b></div><div class="mono" style="margin-top:6px">還差 ${total-oc.length} 件</div></div>`
+        : `<div><div class="stat"><b>${o.length}<small style="color:var(--faint);font-size:.5em"> ${cat.shape === "paper" ? "張" : "件"}</small></b></div><div class="mono" style="margin-top:6px">${cat.trip ? esc(cat.trip) : "不設上限"}</div></div>`}
+      </div>`}
+    </div>
+    ${hasMap ? `<section class="pinmap" id="${cat.layout}"><div class="mono" style="padding:20px">Loading map · 地圖載入中…</div></section>` : cat.grouped ? "" : o.length ? `<section class="cat-stage">
+      <div class="stage" id="stage"></div><div class="tip glass" id="tip"></div>
+      <div class="caption" id="caption" aria-live="polite"></div>
+    </section>` : ""}
+    ${cat.layout === "pinmap" ? "" : `${!total ? "" : `<div class="filters">${[["all","All"],["owned","Collected"],["missing","Missing"]].map(([k,l]) =>
+      `<button class="chip" data-f="${k}" aria-pressed="${pieceFilter===k}">${l}</button>`).join("")}</div>`}
+    ${cat.grouped ? gFilter(cat) : ""}<section class="grid" id="grid"></section>`}`;
+
+  { const nav = app.querySelector(".series-nav"), cur = nav && nav.querySelector("[aria-current]");
+    if(cur) nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2 - nav.offsetLeft; }
+
+  const drawGrid = () => { if(!document.getElementById("grid")) return;
+    const list = cat.items.filter(i => pieceFilter === "all" || (pieceFilter === "owned" ? i.owned : !i.owned))
+      .filter(i => !cat.grouped || ((!prefFilter || i.name === prefFilter) && (!gPref || prefOf(i) === gPref) && (gType === "all" || (gType === "tera") === isTemple(i))))
+      .sort((x, y) => Number(y.owned) - Number(x.owned) || (x.owned ? owned(cat).indexOf(x) - owned(cat).indexOf(y) : 0));
+    document.getElementById("grid").innerHTML = !cat.items.length ? `<div class="glass s-card empty" style="grid-column:1/-1"><span class="mono">Coming soon</span><div style="margin-top:6px">資料整理中</div></div>` : `
+      ${list.map(i => i.owned ? `
+        <a class="glass piece" href="#/${cat.slug}/${i.slug}">
+          <img src="${thumb(cat,i)}" alt="${esc(i.name)}">
+          <b>${esc(i.name)}</b>${i.design ? `<span class="design">${esc(i.design)}</span>` : ""}<span class="mono">${i.extra ? "Special · " : i.no ? `No.${String(i.no).padStart(3,"0")} · ` : ""}${i.date && (cat.grouped || !total) ? esc(i.date.replaceAll("-","/")) + " · " : ""}${esc(i.place)}</span>
+        </a>` : `
+        <div class="piece missing">
+          <div class="ghost ${cat.shape}">?</div>
+          <b>${esc(i.name)}</b><span class="mono">${i.no ? `No.${String(i.no).padStart(3,"0")} · ` : ""}Missing</span>
+        </div>`).join("")}`;
+  };
+  drawGrid();
+
+  app.querySelectorAll(".filters .chip").forEach(b => b.onclick = () => {
+    pieceFilter = b.dataset.f; app.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b)); drawGrid();
+  });
+
+  if(cat.grouped){
+    const gf = document.getElementById("gfilter");
+    const sync = () => { if(!gf) return;
+      gf.querySelectorAll("[data-gt]").forEach(b => b.setAttribute("aria-pressed", b.dataset.gt === gType));
+      gf.querySelectorAll("[data-gp]").forEach(b => b.setAttribute("aria-pressed", b.dataset.gp === gPref));
+      gf.querySelectorAll("[data-gs]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.gs === prefFilter);
+        b.hidden = gType !== "all" && (gType === "tera") !== b.classList.contains("tera"); });
+      gf.querySelectorAll(".gf-row").forEach(r => r.hidden = ![...r.querySelectorAll("[data-gs]")].some(b => !b.hidden));
+      const n = document.querySelectorAll("#grid .piece").length;
+      document.getElementById("gf-count").textContent = (prefFilter || gPref || gType !== "all") ? `顯示 ${n} 枚` : ""; };
+    const pick = k => { gPref = null; prefFilter = prefFilter === k ? null : k; drawGrid(); sync(); };
+    if(gf){
+      gf.addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return;
+        if(b.dataset.gt){ gType = b.dataset.gt;
+          const cur = prefFilter && gf.querySelector(`[data-gs="${CSS.escape(prefFilter)}"]`);
+          if(cur && gType !== "all" && cur.classList.contains("tera") !== (gType === "tera")) pick(prefFilter); drawGrid(); sync(); }
+        else if(b.dataset.gp){ const p = b.dataset.gp; if(prefFilter) pick(prefFilter); gPref = gPref === p ? null : p; drawGrid(); sync(); }
+        else if(b.dataset.gs) pick(b.dataset.gs);
+        else if(b.id === "gf-more"){ gf.classList.toggle("open"); b.textContent = gf.classList.contains("open") ? "收起" : `展開全部地區（${gf.querySelectorAll(".gf-row").length}）`; } }); }
+    sync();
+    return;
+  }
+
+  if(cat.layout === "pinmap"){ mountPinMap(cat); return; }
+  if(cat.layout === "pokefutamap"){ mountPokefutaMap(cat).catch(e => console.warn(e)); return; }
+  if(cat.layout === "castlemap"){ mountCastleMap(cat).catch(e => console.warn(e)); return; }
+  if(cat.layout === "jalmap"){ mountJalMap(cat).catch(e => console.warn(e)); return; }
+  if(o.length) stage(document.getElementById("stage"), "ring", o.map(i => ({cat, item:i})), {tip:document.getElementById("tip"), caption:document.getElementById("caption"), spacing:1.75, zoom:1.0, zoomWide: o.length <= 8 ? .78 : null});
+}
+
+const mapUrl = item => item.map || (item.addr ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent((item.mapName || item.name) + " " + item.addr) : "");
+
+function renderItem(cat, item){
+  const o = owned(cat), idx = o.indexOf(item), prev = o[idx-1], next = o[idx+1];
+  const sib = siblings(cat, item), label = i => i.design ? `${i.name}（${i.design}）` : i.name;
+  app.innerHTML = topBar(`<div class="crumbs mono"><a href="#/">Cabinet</a> / <a href="#/${cat.slug}">${esc(cat.code)}</a> / ${esc(no(cat,item))}</div>`) + `
+    <div class="detail">
+      <div class="stage-wrap"><div class="stage" id="stage"></div><div class="hint mono">Drag to flip</div></div>
+      <div class="glass info">
+        <span class="mono">${esc(cat.code)} · ${esc(no(cat,item))}</span>
+        <h1>${esc(item.name)}${item.en ? `<small class="en">${esc(item.en)}</small>` : ""}</h1>
+        <dl>
+          <dt class="mono">Place</dt><dd>${esc(item.place)}${mapUrl(item) ? `　<a class="maplink" href="${esc(mapUrl(item))}" target="_blank" rel="noopener noreferrer">地圖 ↗</a>` : ""}</dd>
+          ${item.design ? `<dt class="mono">Design</dt><dd>${esc(item.design)}</dd>` : ""}
+          ${item.addr ? `<dt class="mono">Address</dt><dd>${esc(item.addr)}</dd>` : ""}
+          <dt class="mono">Series</dt><dd><a href="#/${cat.slug}">${esc(cat.name)}</a></dd>
+          ${cat.showGot ? `<dt class="mono">Collected</dt><dd>${item.got ? esc(item.got.replace("-","/")) : `<span style="color:var(--faint)">待補</span>`}</dd>` : ""}
+          ${item.date ? `<dt class="mono">${cat.slug === "tourist-train" ? "Ride Date" : "Visited"}</dt><dd>${esc(item.date.replaceAll("-","/"))}</dd>` : ""}
+          <dt class="mono">Status</dt><dd><span style="color:var(--teal)">●</span> 已收藏${item.extra ? `<span class="mono" style="margin-left:8px">特別版 · 不算進度</span>` : ""}</dd>
+        </dl>
+        ${item.note ? `<blockquote>${esc(item.note)}</blockquote>` : ""}
+        <div class="pn">
+          <span>${prev ? `<a href="#/${cat.slug}/${prev.slug}">← ${esc(label(prev))}</a>` : ""}</span>
+          <span>${next ? `<a href="#/${cat.slug}/${next.slug}">${esc(label(next))} →</a>` : ""}</span>
+        </div>
+      </div>
+    </div>
+    ${sib.length ? `<div class="section-h"><span class="mono">Same place · 同一處的其他御朱印</span><span class="mono">${sib.length + 1} 款</span></div>
+    <nav class="strip">
+      ${[item, ...sib].map(i => `<a href="#/${cat.slug}/${i.slug}" class="${i === item ? "on" : ""}" title="${esc(label(i))}"><img src="${thumb(cat,i)}" alt="${esc(label(i))}"></a>`).join("")}
+    </nav>` : ""}
+    <div class="section-h"><span class="mono">More from ${esc(cat.code)}</span><span class="mono">← → 鍵切換</span></div>
+    <nav class="strip">
+      ${o.map(i => `<a href="#/${cat.slug}/${i.slug}" class="${i === item ? "on" : ""}" title="${esc(label(i))}"><img src="${thumb(cat,i)}" alt="${esc(label(i))}"></a>`).join("")}
+    </nav>`;
+  document.body.style.setProperty("--glow-a", hexA(cat.style.c1, .26));
+  document.body.style.setProperty("--glow-b", hexA(cat.metal, .32));
+  keyNav = e => {
+    if(e.target.closest("input,textarea")) return;
+    if(e.key === "ArrowLeft" && prev) location.hash = `#/${cat.slug}/${prev.slug}`;
+    if(e.key === "ArrowRight" && next) location.hash = `#/${cat.slug}/${next.slug}`;
+  };
+  stage(document.getElementById("stage"), "single", [{cat, item}], {noSpin: cat.grouped});
+}
+let keyNav = null;
+
+// ---- 深淺色切換 ----
+const sysDark = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => (document.documentElement.dataset.theme || (sysDark.matches ? "dark" : "light")) === "dark";
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>`;
+function paintThemeBtn(){
+  const b = document.getElementById("themeBtn"); if(!b) return;
+  b.innerHTML = isDark() ? SUN : MOON;
+  b.title = b.ariaLabel = isDark() ? "切換成淺色" : "切換成深色";
+}
+document.addEventListener("click", e => {
+  if(!e.target.closest("#themeBtn")) return;
+  const t = isDark() ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  try{ localStorage.setItem("theme", t); }catch(err){}
+  paintThemeBtn();
+});
+sysDark.addEventListener("change", paintThemeBtn);
+addEventListener("keydown", e => keyNav && keyNav(e));
+function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+
+// ======================= router =======================
+function route(){
+  routeToken++;
+  if(disposeStage){ disposeStage(); disposeStage = null; }
+  keyNav = null;
+  document.body.style.removeProperty("--glow-a"); document.body.style.removeProperty("--glow-b");
+  const [, cs, is] = location.hash.replace(/^#/,"").split("/");
+  const cat = CATEGORIES.find(c => c.slug === cs);
+  if(!cat) renderHome();
+  else { const it = cat.items.find(i => i.slug === is && i.owned); it ? renderItem(cat, it) : renderCategory(cat); }
+  paintThemeBtn();
+  app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter");
+  scrollTo(0,0);
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
